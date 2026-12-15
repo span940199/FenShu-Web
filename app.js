@@ -884,11 +884,19 @@
     // 國健署「衛公式–2」：先估安靜代謝率；缺少活動資料時採輕度活動 1.4 倍作為介面預設。
     var sex = p.sex === 'male' ? 1 : 0;
     var rate = 23.1811 + 2.2589 * sex - 0.01807 * p.age - 0.1448 * p.weight + 0.03797 * p.height;
-    var resting = rate * p.weight, estimated = resting * 1.4;
-    var plan = GUIDE_PLANS.reduce(function (best, x) { return Math.abs(x.kcal - estimated) < Math.abs(best.kcal - estimated) ? x : best; }, GUIDE_PLANS[0]);
+    var resting = rate * p.weight, maintenance = resting * 1.4;
     var bmi = p.weight / Math.pow(p.height / 100, 2);
     var bmiText = bmi < 18.5 ? '過輕' : bmi < 24 ? '健康範圍' : bmi < 27 ? '過重' : '肥胖範圍';
-    return { resting: resting, estimated: estimated, plan: plan, bmi: bmi, bmiText: bmiText };
+    var targetBmi = isNum(p.targetWeight) ? p.targetWeight / Math.pow(p.height / 100, 2) : bmi;
+    var delta = isNum(p.targetWeight) ? p.targetWeight - p.weight : 0;
+    var direction = delta < -0.5 ? 'loss' : delta > 0.5 ? 'gain' : 'maintain';
+    var estimated = maintenance;
+    if (direction === 'loss' && targetBmi >= 18.5) estimated = Math.max(1200, maintenance - 300);
+    if (direction === 'gain') estimated = maintenance + 300;
+    var plan = GUIDE_PLANS.reduce(function (best, x) { return Math.abs(x.kcal - estimated) < Math.abs(best.kcal - estimated) ? x : best; }, GUIDE_PLANS[0]);
+    var stagedTarget = direction === 'loss' && p.targetWeight < p.weight * 0.9 ? p.weight * 0.9 : null;
+    return { resting: resting, maintenance: maintenance, estimated: estimated, plan: plan, bmi: bmi, bmiText: bmiText,
+      targetBmi: targetBmi, direction: direction, stagedTarget: stagedTarget, unsafeLow: direction === 'loss' && targetBmi < 18.5 };
   }
   function profileCard() {
     var p = db.settings.profile || {}, r = profileRecommendation(p);
@@ -897,15 +905,19 @@
       '<div class="grid2"><label class="f"><span>生理性別</span><select id="profile-sex"><option value="">請選擇</option><option value="female" ' + (p.sex === 'female' ? 'selected' : '') + '>女性</option><option value="male" ' + (p.sex === 'male' ? 'selected' : '') + '>男性</option></select></label>' +
       '<label class="f"><span>年齡</span><div class="unit-in"><input class="num" inputmode="numeric" id="profile-age" value="' + numStr(p.age) + '" placeholder="例如 35"><i>歲</i></div></label>' +
       '<label class="f"><span>身高</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-height" value="' + numStr(p.height) + '" placeholder="例如 165"><i>cm</i></div></label>' +
-      '<label class="f"><span>體重</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-weight" value="' + numStr(p.weight) + '" placeholder="例如 60"><i>kg</i></div></label></div>' +
+      '<label class="f"><span>目前體重</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-weight" value="' + numStr(p.weight) + '" placeholder="例如 60"><i>kg</i></div></label>' +
+      '<label class="f"><span>目標體重</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-target-weight" value="' + numStr(p.targetWeight) + '" placeholder="例如 55"><i>kg</i></div></label></div>' +
       '<div class="btn-row"><button class="btn primary" data-act="profile-calc">計算參考方案</button></div>';
     if (r) {
       var t = r.plan;
-      h += '<div class="result profile-result"><div class="row"><span>估算每日熱量</span><b>約 ' + fmt(r.estimated, 0) + ' kcal</b></div>' +
-        '<div class="row small"><span>BMI ' + fmt(r.bmi, 1) + '（' + r.bmiText + '）</span><span>採用 ' + t.kcal + ' kcal 級距</span></div>' +
+      h += '<div class="result profile-result"><div class="row"><span>' + (r.direction === 'loss' ? '減重' : r.direction === 'gain' ? '增重' : '維持') + '參考熱量</span><b>約 ' + fmt(r.estimated, 0) + ' kcal</b></div>' +
+        '<div class="row small"><span>目前 BMI ' + fmt(r.bmi, 1) + '（' + r.bmiText + '）</span><span>目標 BMI ' + fmt(r.targetBmi, 1) + '</span></div>' +
+        '<div class="row small"><span>估算維持熱量約 ' + fmt(r.maintenance, 0) + ' kcal</span><span>採用 ' + t.kcal + ' kcal 級距</span></div>' +
+        (r.unsafeLow ? '<p class="hint warn">此目標體重的 BMI 低於 18.5，不建議套用減重方案。請與醫師或營養師確認合適目標。</p>' : '') +
+        (r.stagedTarget ? '<p class="hint warn">目標差距超過目前體重的 10%，建議先以 ' + fmt(r.stagedTarget, 1) + ' kg 為第一階段，再重新評估。</p>' : '') +
         '<div class="stats profile-stats">' + CATS.map(function (c) { return '<div class="stat"><div class="k">' + CAT_SHORT[c] + '</div><div class="v">' + fmt(t[c], 1) + '<small> 份</small></div></div>'; }).join('') + '</div>' +
         '<p class="hint">另建議乳品 1.5 杯／日；乳品目前不在首頁五類份數中。主食由官方「碗」約略換算為本 App 的 15 g 碳水代換份。</p>' +
-        '<div class="btn-row"><button class="btn primary" data-act="profile-apply">套用為每日均衡方案</button></div></div>';
+        '<div class="btn-row"><button class="btn primary" data-act="profile-apply" ' + (r.unsafeLow ? 'disabled' : '') + '>套用為每日均衡方案</button></div></div>';
     }
     return h + '<p class="hint warn">懷孕、哺乳、未滿 18 歲、慢性病、飲食失調或有特殊醫療需求者，請由醫師或營養師個別評估。</p></div>';
   }
@@ -917,7 +929,8 @@
     }
     var sex = $('#profile-sex').value;
     if (sex !== 'female' && sex !== 'male') throw new Error('請選擇生理性別');
-    return { sex: sex, age: read('#profile-age', '年齡', 18, 100), height: read('#profile-height', '身高', 120, 220), weight: read('#profile-weight', '體重', 30, 300) };
+    return { sex: sex, age: read('#profile-age', '年齡', 18, 100), height: read('#profile-height', '身高', 120, 220),
+      weight: read('#profile-weight', '目前體重', 30, 300), targetWeight: read('#profile-target-weight', '目標體重', 30, 300) };
   }
 
   /* ---------- 設定 ---------- */
