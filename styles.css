@@ -277,6 +277,12 @@ div.f > span { display: block; font-size: 12.5px; color: var(--ink-2); margin-bo
 .sex-choice button.on { background: var(--card); color: var(--accent); box-shadow: 0 2px 7px rgba(42,41,38,.08); }
 .sex-choice button::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border: 1.5px solid currentColor; border-radius: 50%; vertical-align: 1px; }
 .sex-choice button.on::before { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 1.5px var(--card); }
+.weekly-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; min-height: 48px; border-radius: 15px; background: var(--soft); }
+.weekly-choice button { display: flex; align-items: baseline; justify-content: center; gap: 4px; border: 0; border-radius: 11px; background: transparent; color: var(--ink-2); }
+.weekly-choice button b { font-size: 14px; }
+.weekly-choice button small { color: var(--muted); font-size: 10.5px; }
+.weekly-choice button.on { background: var(--card); color: var(--accent); box-shadow: 0 2px 7px rgba(42,41,38,.08); }
+.weekly-choice button.on small { color: var(--accent); }
 .profile-stats { grid-template-columns: repeat(5, 1fr); margin-top: 10px; }
 .profile-stats .stat { padding: 8px 5px; text-align: center; }
 .profile-stats .v { font-size: 16px; }

@@ -912,8 +912,10 @@
       '<label class="f"><span>年齡</span><div class="unit-in"><input class="num" inputmode="numeric" id="profile-age" value="' + numStr(p.age) + '" placeholder="例如 35"><i>歲</i></div></label>' +
       '<label class="f"><span>身高</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-height" value="' + numStr(p.height) + '" placeholder="例如 165"><i>cm</i></div></label>' +
       '<label class="f"><span>目前體重</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-weight" value="' + numStr(p.weight) + '" placeholder="例如 60"><i>kg</i></div></label>' +
-      '<label class="f"><span>目標體重</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-target-weight" value="' + numStr(p.targetWeight) + '" placeholder="例如 55"><i>kg</i></div></label></div>' +
-      '<label class="f"><span>每週預計體重變化</span><select id="profile-weekly-change"><option value="0.25" ' + (p.weeklyChange !== 0.5 ? 'selected' : '') + '>0.25 kg／週（較溫和）</option><option value="0.5" ' + (p.weeklyChange === 0.5 ? 'selected' : '') + '>0.5 kg／週</option></select></label>' +
+      '<label class="f"><span>目標體重</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-target-weight" value="' + numStr(p.targetWeight) + '" placeholder="例如 55"><i>kg</i></div></label>' +
+      '<div class="f"><span>每週體重變化</span><input type="hidden" id="profile-weekly-change" value="' + (p.weeklyChange === 0.5 ? '0.5' : '0.25') + '"><div class="weekly-choice" role="group" aria-label="每週預計體重變化">' +
+      '<button type="button" data-act="profile-weekly" data-v="0.25" class="' + (p.weeklyChange !== 0.5 ? 'on' : '') + '" aria-pressed="' + (p.weeklyChange !== 0.5 ? 'true' : 'false') + '"><b>0.25</b><small>kg／週</small></button>' +
+      '<button type="button" data-act="profile-weekly" data-v="0.5" class="' + (p.weeklyChange === 0.5 ? 'on' : '') + '" aria-pressed="' + (p.weeklyChange === 0.5 ? 'true' : 'false') + '"><b>0.5</b><small>kg／週</small></button></div></div></div>' +
       '<div class="btn-row"><button class="btn primary" data-act="profile-calc">計算參考方案</button></div>';
     if (r) {
       var t = r.plan;
@@ -1352,6 +1354,13 @@
         if (sexInput) {
           sexInput.value = t.dataset.v;
           $$('.sex-choice button').forEach(function (b) { var selected = b === t; b.classList.toggle('on', selected); b.setAttribute('aria-pressed', selected ? 'true' : 'false'); });
+        }
+        break;
+      case 'profile-weekly':
+        var weeklyInput = $('#profile-weekly-change');
+        if (weeklyInput) {
+          weeklyInput.value = t.dataset.v;
+          $$('.weekly-choice button').forEach(function (b) { var selected = b === t; b.classList.toggle('on', selected); b.setAttribute('aria-pressed', selected ? 'true' : 'false'); });
         }
         break;
       case 'profile-apply':
