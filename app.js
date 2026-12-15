@@ -914,9 +914,10 @@
       '<label class="f"><span>身高</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-height" value="' + numStr(p.height) + '" placeholder="例如 165"><i>cm</i></div></label>' +
       '<label class="f"><span>目前體重</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-weight" value="' + numStr(p.weight) + '" placeholder="例如 60"><i>kg</i></div></label>' +
       '<label class="f"><span>目標體重</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-target-weight" value="' + numStr(p.targetWeight) + '" placeholder="例如 55"><i>kg</i></div></label>' +
-      '<div class="f"><span>每週體重變化</span><input type="hidden" id="profile-weekly-change" value="' + (p.weeklyChange === 0.5 ? '0.5' : '0.25') + '"><div class="weekly-choice" role="group" aria-label="每週預計體重變化">' +
-      '<button type="button" data-act="profile-weekly" data-v="0.25" class="' + (p.weeklyChange !== 0.5 ? 'on' : '') + '" aria-pressed="' + (p.weeklyChange !== 0.5 ? 'true' : 'false') + '"><b>0.25</b><small>kg／週</small></button>' +
-      '<button type="button" data-act="profile-weekly" data-v="0.5" class="' + (p.weeklyChange === 0.5 ? 'on' : '') + '" aria-pressed="' + (p.weeklyChange === 0.5 ? 'true' : 'false') + '"><b>0.5</b><small>kg／週</small></button></div></div></div>' +
+      '<div class="f custom-select"><span>每週體重變化</span><input type="hidden" id="profile-weekly-change" value="' + (p.weeklyChange === 0.5 ? '0.5' : '0.25') + '">' +
+      '<button type="button" class="custom-select-trigger selected" data-act="profile-weekly-toggle" aria-haspopup="listbox" aria-expanded="false"><span>' + (p.weeklyChange === 0.5 ? '0.5 kg／週' : '0.25 kg／週（較溫和）') + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"></path></svg></button>' +
+      '<div class="custom-select-menu" role="listbox" hidden><button type="button" role="option" data-act="profile-weekly" data-v="0.25" aria-selected="' + (p.weeklyChange !== 0.5 ? 'true' : 'false') + '"><span>0.25 kg／週（較溫和）</span><i>✓</i></button>' +
+      '<button type="button" role="option" data-act="profile-weekly" data-v="0.5" aria-selected="' + (p.weeklyChange === 0.5 ? 'true' : 'false') + '"><span>0.5 kg／週</span><i>✓</i></button></div></div></div>' +
       '<div class="btn-row"><button class="btn primary" data-act="profile-calc">計算參考方案</button></div>';
     if (r) {
       var t = r.plan;
@@ -1351,7 +1352,9 @@
         catch (profileErr) { toast(profileErr.message); }
         break;
       case 'profile-sex-toggle':
-        var sexMenu = $('.custom-select-menu'), opening = sexMenu && sexMenu.hidden;
+        var sexSelect = t.closest('.custom-select'), sexMenu = $('.custom-select-menu', sexSelect), opening = sexMenu && sexMenu.hidden;
+        $$('.custom-select-menu').forEach(function (m) { if (m !== sexMenu) m.hidden = true; });
+        $$('.custom-select-trigger').forEach(function (b) { if (b !== t) b.setAttribute('aria-expanded', 'false'); });
         if (sexMenu) sexMenu.hidden = !opening;
         t.setAttribute('aria-expanded', opening ? 'true' : 'false');
         break;
@@ -1359,17 +1362,27 @@
         var sexInput = $('#profile-sex');
         if (sexInput) {
           sexInput.value = t.dataset.v;
-          var trigger = $('.custom-select-trigger'), menu = $('.custom-select-menu');
+          var sexRoot = t.closest('.custom-select'), trigger = $('.custom-select-trigger', sexRoot), menu = $('.custom-select-menu', sexRoot);
           trigger.querySelector('span').textContent = t.dataset.v === 'female' ? '女性' : '男性'; trigger.classList.add('selected'); trigger.setAttribute('aria-expanded', 'false');
-          $$('.custom-select-menu button').forEach(function (b) { b.setAttribute('aria-selected', b === t ? 'true' : 'false'); });
+          $$('.custom-select-menu button', sexRoot).forEach(function (b) { b.setAttribute('aria-selected', b === t ? 'true' : 'false'); });
           menu.hidden = true;
         }
+        break;
+      case 'profile-weekly-toggle':
+        var weeklySelect = t.closest('.custom-select'), weeklyMenu = $('.custom-select-menu', weeklySelect), weeklyOpening = weeklyMenu && weeklyMenu.hidden;
+        $$('.custom-select-menu').forEach(function (m) { if (m !== weeklyMenu) m.hidden = true; });
+        $$('.custom-select-trigger').forEach(function (b) { if (b !== t) b.setAttribute('aria-expanded', 'false'); });
+        if (weeklyMenu) weeklyMenu.hidden = !weeklyOpening;
+        t.setAttribute('aria-expanded', weeklyOpening ? 'true' : 'false');
         break;
       case 'profile-weekly':
         var weeklyInput = $('#profile-weekly-change');
         if (weeklyInput) {
           weeklyInput.value = t.dataset.v;
-          $$('.weekly-choice button').forEach(function (b) { var selected = b === t; b.classList.toggle('on', selected); b.setAttribute('aria-pressed', selected ? 'true' : 'false'); });
+          var weeklyRoot = t.closest('.custom-select'), weeklyTrigger = $('.custom-select-trigger', weeklyRoot), weeklyList = $('.custom-select-menu', weeklyRoot);
+          weeklyTrigger.querySelector('span').textContent = t.dataset.v === '0.5' ? '0.5 kg／週' : '0.25 kg／週（較溫和）'; weeklyTrigger.setAttribute('aria-expanded', 'false');
+          $$('.custom-select-menu button', weeklyRoot).forEach(function (b) { b.setAttribute('aria-selected', b === t ? 'true' : 'false'); });
+          weeklyList.hidden = true;
         }
         break;
       case 'profile-apply':
@@ -1495,8 +1508,8 @@
   // 點畫面其他地方（非輸入框、非按鈕）→ 收起鍵盤
   document.addEventListener('pointerdown', function (ev) {
     if (!ev.target.closest('.custom-select')) {
-      var menu = $('.custom-select-menu'), trigger = $('.custom-select-trigger');
-      if (menu) menu.hidden = true; if (trigger) trigger.setAttribute('aria-expanded', 'false');
+      $$('.custom-select-menu').forEach(function (menu) { menu.hidden = true; });
+      $$('.custom-select-trigger').forEach(function (trigger) { trigger.setAttribute('aria-expanded', 'false'); });
     }
     var a = document.activeElement;
     if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
