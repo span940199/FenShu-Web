@@ -4,8 +4,8 @@
   var C = window.Calc;
   var KEY = 'fxlog.v1';
   var CATS = C.CATS;
-  var CAT_NAME = { starch: '主食', protein: '肉類／蛋白質', fruit: '水果', vegetable: '蔬菜', fat: '油脂' };
-  var CAT_SHORT = { starch: '主食', protein: '蛋白質', fruit: '水果', vegetable: '蔬菜', fat: '油脂' };
+  var CAT_NAME = { starch: '主食', protein: '肉類／蛋白質', fruit: '水果', vegetable: '蔬菜', fat: '油脂／堅果' };
+  var CAT_SHORT = { starch: '主食', protein: '蛋白質', fruit: '水果', vegetable: '蔬菜', fat: '油脂／堅果' };
   var MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
   var MEAL_NAME = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '點心' };
   var SRC_NAME = { label: '標示熱量', 'macro-estimate': '三大營養素推算', 'exchange-estimate': '代換份估算', unknown: '熱量未知' };
@@ -362,7 +362,7 @@
   function showInstallOnToday() { return !pwa.standalone && !meta.installHidden && (pwa.mobile || pwa.installEvt); }
   function initPwa() {
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-      navigator.serviceWorker.register('sw.js?v=26', { updateViaCache: 'none' }).catch(function () { /* 離線功能失效，不影響使用 */ });
+      navigator.serviceWorker.register('sw.js?v=27', { updateViaCache: 'none' }).catch(function () { /* 離線功能失效，不影響使用 */ });
     }
     if (navigator.storage && navigator.storage.persisted) {
       navigator.storage.persisted().then(function (p) { return p || !navigator.storage.persist ? p : navigator.storage.persist(); })
@@ -634,8 +634,8 @@
     fruit: { title: '水果', main: 'carbs', mainLabel: '碳水化合物', jp: '炭水化物', cat: 'fruit', div: 15, others: ['protein', 'fat'],
       desc: '1 份水果 = 15 g 碳水化合物（不強迫記錄，可在設定隱藏首頁卡片）', ref: [] },
     vegetable: { title: '蔬菜', cat: 'vegetable', desc: '1 份 ≈ 100 g 可食生重，約 25 kcal（不含烹調油）' },
-    fat: { title: '油脂', main: 'fat', mainLabel: '脂肪', jp: '脂質', cat: 'fat', div: 5, others: ['carbs', 'protein'],
-      desc: '1 份油脂 = 5 g 脂肪，約 45 kcal',
+    fat: { title: '油脂／堅果', main: 'fat', mainLabel: '脂肪', jp: '脂質', cat: 'fat', div: 5, others: ['carbs', 'protein'],
+      desc: '1 份油脂／堅果 = 5 g 脂肪，約 45 kcal',
       ref: [['食用油、橄欖油', '5 g'], ['奶油', '6 g'], ['美乃滋', '7 g'], ['杏仁', '10 g'], ['核桃', '7–8 g'], ['花生醬', '10 g'], ['酪梨', '30–35 g']] },
     mixed: { title: '綜合標示', desc: '便利商店三明治、飯糰、便當、優格、蛋白棒等，依營養標示換算' }
   };
@@ -994,7 +994,7 @@
     if (!pwa.standalone) h += installCard(true);
 
     h += '<div class="card"><h2>關於份數</h2><table class="mini">' +
-      [['主食', '15 g 碳水', '70'], ['低／中／高脂肉類', '7 g 蛋白質', '55／75／120'], ['水果', '15 g 碳水', '60'], ['蔬菜', '100 g 生重', '25'], ['油脂', '5 g 脂肪', '45']]
+      [['主食', '15 g 碳水', '70'], ['低／中／高脂肉類', '7 g 蛋白質', '55／75／120'], ['水果', '15 g 碳水', '60'], ['蔬菜', '100 g 生重', '25'], ['油脂／堅果', '5 g 脂肪', '45']]
         .map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + ' kcal</td></tr>'; }).join('') + '</table>' +
       '<p class="hint">熱量每筆只取一個來源：標示熱量 → 三大營養素 4/4/9 推算 → 代換份參考熱量 → 未知。份數方案不是醫療處方，建議由營養師確認鈣質、纖維、維生素 C 與總熱量是否足夠。</p></div>';
     return h;
@@ -1101,7 +1101,7 @@
         return '<label class="f"><span><span class="dot" style="display:inline-block;width:8px;height:8px;background:var(--' + c + ');margin-right:4px"></span>' + CAT_SHORT[c] + '</span><input class="num" inputmode="decimal" data-ex="' + c + '" value="' + (form.ex[c] !== null ? fmt(form.ex[c], 2) : '') + '"></label>';
       }).join('') +
       '<label class="f"><span>肉類脂肪等級</span><select data-f="proteinFat">' + ['low', 'mid', 'high'].map(function (k) { return '<option value="' + k + '" ' + ((draft.proteinFat || db.settings.proteinFat) === k ? 'selected' : '') + '>' + PF_NAME[k].split('（')[0] + '</option>'; }).join('') + '</select></label></div>' +
-      '<p class="hint">一顆蛋約 1 份中脂肉類，天然脂肪已包含，不另算油脂；只有額外烹調用油才記入油脂。混合食品可手動拆解，或留空為「未分配」。改變食用量時份數會等比例調整。</p>' +
+      '<p class="hint">一顆蛋約 1 份中脂肉類，肉、蛋本身的天然脂肪已包含，不另計油脂／堅果份數；只有額外烹調用油與堅果才記在這類。混合食品可手動拆解，或留空為「未分配」。改變食用量時份數會等比例調整。</p>' +
       '<div class="section-t">營養標示（本次食用量，選填）</div><div class="grid2">' +
       '<label class="f"><span>熱量 <em>エネルギー</em></span><div class="unit-in"><input class="num" inputmode="decimal" data-f="kcal" value="' + numStr(per.kcal) + '"><i>kcal</i></div></label>' +
       '<label class="f"><span>碳水化合物 <em>炭水化物</em></span><div class="unit-in"><input class="num" inputmode="decimal" data-f="carbs" value="' + numStr(per.carbs) + '"><i>g</i></div></label>' +
@@ -1154,7 +1154,7 @@
       '<div class="src" style="text-align:right">' + SRC_NAME[comp.calorieSource] + '（只計一次）</div>' +
       '<div class="row small"><span>碳水 ' + fmt(m.carbs, 1) + ' g · 蛋白質 ' + fmt(m.protein, 1) + ' g · 脂肪 ' + fmt(m.fat, 1) + ' g</span></div>';
     if (comp.calorieSource === 'unknown' && v.tags.indexOf('dairy') >= 0 && C.hasExchanges(v.exchanges)) h += '<p class="hint warn">乳品不以肉類每份熱量替代；填入標示熱量即可計算。</p>';
-    if (v.exchanges.protein && v.exchanges.fat && comp.calorieSource === 'exchange-estimate') h += '<p class="hint">提醒：油脂份數只計額外用油，肉／蛋本身的脂肪已含在蛋白質份數中。</p>';
+    if (v.exchanges.protein && v.exchanges.fat && comp.calorieSource === 'exchange-estimate') h += '<p class="hint">提醒：油脂／堅果份數只計額外用油與堅果，肉／蛋本身的脂肪已含在蛋白質份數中。</p>';
     if (!C.hasExchanges(v.exchanges)) h += '<p class="hint">未填份數：此筆將標記為「未分配類別」，營養素與熱量仍會計入。</p>';
     out.innerHTML = h + '</div>';
   }
