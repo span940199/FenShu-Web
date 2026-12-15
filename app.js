@@ -362,7 +362,7 @@
   function showInstallOnToday() { return !pwa.standalone && !meta.installHidden && (pwa.mobile || pwa.installEvt); }
   function initPwa() {
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-      navigator.serviceWorker.register('sw.js').catch(function () { /* 離線功能失效，不影響使用 */ });
+      navigator.serviceWorker.register('sw.js?v=26', { updateViaCache: 'none' }).catch(function () { /* 離線功能失效，不影響使用 */ });
     }
     if (navigator.storage && navigator.storage.persisted) {
       navigator.storage.persisted().then(function (p) { return p || !navigator.storage.persist ? p : navigator.storage.persist(); })
