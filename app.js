@@ -890,13 +890,17 @@
     var targetBmi = isNum(p.targetWeight) ? p.targetWeight / Math.pow(p.height / 100, 2) : bmi;
     var delta = isNum(p.targetWeight) ? p.targetWeight - p.weight : 0;
     var direction = delta < -0.5 ? 'loss' : delta > 0.5 ? 'gain' : 'maintain';
+    var weeklyChange = p.weeklyChange === 0.5 ? 0.5 : 0.25;
+    var dailyAdjust = weeklyChange * 7000 / 7;
     var estimated = maintenance;
-    if (direction === 'loss' && targetBmi >= 18.5) estimated = Math.max(1200, maintenance - 300);
-    if (direction === 'gain') estimated = maintenance + 300;
+    var calorieFloor = false;
+    if (direction === 'loss' && targetBmi >= 18.5) { calorieFloor = maintenance - dailyAdjust < 1200; estimated = Math.max(1200, maintenance - dailyAdjust); }
+    if (direction === 'gain') estimated = maintenance + dailyAdjust;
     var plan = GUIDE_PLANS.reduce(function (best, x) { return Math.abs(x.kcal - estimated) < Math.abs(best.kcal - estimated) ? x : best; }, GUIDE_PLANS[0]);
     var stagedTarget = direction === 'loss' && p.targetWeight < p.weight * 0.9 ? p.weight * 0.9 : null;
     return { resting: resting, maintenance: maintenance, estimated: estimated, plan: plan, bmi: bmi, bmiText: bmiText,
-      targetBmi: targetBmi, direction: direction, stagedTarget: stagedTarget, unsafeLow: direction === 'loss' && targetBmi < 18.5 };
+      targetBmi: targetBmi, direction: direction, weeklyChange: weeklyChange, weeks: direction === 'maintain' ? 0 : Math.ceil(Math.abs(delta) / weeklyChange),
+      stagedTarget: stagedTarget, calorieFloor: calorieFloor, unsafeLow: direction === 'loss' && targetBmi < 18.5 };
   }
   function profileCard() {
     var p = db.settings.profile || {}, r = profileRecommendation(p);
@@ -907,12 +911,15 @@
       '<label class="f"><span>身高</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-height" value="' + numStr(p.height) + '" placeholder="例如 165"><i>cm</i></div></label>' +
       '<label class="f"><span>目前體重</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-weight" value="' + numStr(p.weight) + '" placeholder="例如 60"><i>kg</i></div></label>' +
       '<label class="f"><span>目標體重</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-target-weight" value="' + numStr(p.targetWeight) + '" placeholder="例如 55"><i>kg</i></div></label></div>' +
+      '<label class="f"><span>每週預計體重變化</span><select id="profile-weekly-change"><option value="0.25" ' + (p.weeklyChange !== 0.5 ? 'selected' : '') + '>0.25 kg／週（較溫和）</option><option value="0.5" ' + (p.weeklyChange === 0.5 ? 'selected' : '') + '>0.5 kg／週</option></select></label>' +
       '<div class="btn-row"><button class="btn primary" data-act="profile-calc">計算參考方案</button></div>';
     if (r) {
       var t = r.plan;
       h += '<div class="result profile-result"><div class="row"><span>' + (r.direction === 'loss' ? '減重' : r.direction === 'gain' ? '增重' : '維持') + '參考熱量</span><b>約 ' + fmt(r.estimated, 0) + ' kcal</b></div>' +
         '<div class="row small"><span>目前 BMI ' + fmt(r.bmi, 1) + '（' + r.bmiText + '）</span><span>目標 BMI ' + fmt(r.targetBmi, 1) + '</span></div>' +
         '<div class="row small"><span>估算維持熱量約 ' + fmt(r.maintenance, 0) + ' kcal</span><span>採用 ' + t.kcal + ' kcal 級距</span></div>' +
+        (r.direction !== 'maintain' ? '<div class="row small"><span>預計每週' + (r.direction === 'loss' ? '減少 ' : '增加 ') + fmt(r.weeklyChange, 2) + ' kg</span><span>約 ' + r.weeks + ' 週</span></div>' : '<p class="hint">目標與目前體重接近，建議採維持方案。</p>') +
+        (r.calorieFloor ? '<p class="hint warn">依所選速度計算會低於 1200 kcal，已自動停在 1200 kcal；實際每週變化可能較慢。</p>' : '') +
         (r.unsafeLow ? '<p class="hint warn">此目標體重的 BMI 低於 18.5，不建議套用減重方案。請與醫師或營養師確認合適目標。</p>' : '') +
         (r.stagedTarget ? '<p class="hint warn">目標差距超過目前體重的 10%，建議先以 ' + fmt(r.stagedTarget, 1) + ' kg 為第一階段，再重新評估。</p>' : '') +
         '<div class="stats profile-stats">' + CATS.map(function (c) { return '<div class="stat"><div class="k">' + CAT_SHORT[c] + '</div><div class="v">' + fmt(t[c], 1) + '<small> 份</small></div></div>'; }).join('') + '</div>' +
@@ -930,7 +937,8 @@
     var sex = $('#profile-sex').value;
     if (sex !== 'female' && sex !== 'male') throw new Error('請選擇生理性別');
     return { sex: sex, age: read('#profile-age', '年齡', 18, 100), height: read('#profile-height', '身高', 120, 220),
-      weight: read('#profile-weight', '目前體重', 30, 300), targetWeight: read('#profile-target-weight', '目標體重', 30, 300) };
+      weight: read('#profile-weight', '目前體重', 30, 300), targetWeight: read('#profile-target-weight', '目標體重', 30, 300),
+      weeklyChange: +$('#profile-weekly-change').value };
   }
 
   /* ---------- 設定 ---------- */
