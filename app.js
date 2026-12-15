@@ -1388,7 +1388,12 @@
   document.addEventListener('input', function (ev) {
     var t = ev.target;
     if (t.id === 'date-pick') { if (t.value) { ui.date = t.value; render(); } return; }
-    if (t.id === 'entry-food-q' && form) { form.foodQ = t.value; renderFoodPicker(); return; }
+    if (t.id === 'entry-food-q' && form) {
+      form.foodQ = t.value;
+      // 中文／日文輸入法選字期間不可重建欄位，否則 composition 會被中斷。
+      if (!ev.isComposing) renderFoodPicker();
+      return;
+    }
     if (t.id === 'food-q') { ui.q = t.value; var pos = t.selectionStart; render(); var q = $('#food-q'); q.focus(); q.setSelectionRange(pos, pos); return; }
     if (t.dataset.c) { var s = cs(ui.calc); s[t.dataset.c] = t.type === 'checkbox' ? t.checked : t.value; updateCalc(); return; }
     if (t.dataset.day) {
@@ -1433,6 +1438,10 @@
     // 單行輸入框按 Enter／完成 → 收起鍵盤
     var t = ev.target;
     if (ev.key === 'Enter' && t.tagName === 'INPUT' && !ev.isComposing) { ev.preventDefault(); t.blur(); }
+  });
+  document.addEventListener('compositionend', function (ev) {
+    var t = ev.target;
+    if (t.id === 'entry-food-q' && form) { form.foodQ = t.value; renderFoodPicker(); }
   });
   // 點畫面其他地方（非輸入框、非按鈕）→ 收起鍵盤
   document.addEventListener('pointerdown', function (ev) {
