@@ -879,6 +879,17 @@
     { kcal: 2500, starch: 16, protein: 7, fruit: 4, vegetable: 5, fat: 7 },
     { kcal: 2700, starch: 16, protein: 8, fruit: 4, vegetable: 5, fat: 8 }
   ];
+  function guidePlanFor(kcal) {
+    var bounded = Math.max(GUIDE_PLANS[0].kcal, Math.min(GUIDE_PLANS[GUIDE_PLANS.length - 1].kcal, kcal));
+    var lo = GUIDE_PLANS[0], hi = GUIDE_PLANS[GUIDE_PLANS.length - 1];
+    for (var i = 1; i < GUIDE_PLANS.length; i++) {
+      if (bounded <= GUIDE_PLANS[i].kcal) { lo = GUIDE_PLANS[i - 1]; hi = GUIDE_PLANS[i]; break; }
+    }
+    var ratio = hi.kcal === lo.kcal ? 0 : (bounded - lo.kcal) / (hi.kcal - lo.kcal);
+    var out = { kcal: Math.round(bounded / 10) * 10 };
+    CATS.forEach(function (c) { out[c] = Math.round((lo[c] + (hi[c] - lo[c]) * ratio) * 2) / 2; });
+    return out;
+  }
   function profileRecommendation(p) {
     if (!p || (p.sex !== 'female' && p.sex !== 'male') || !isNum(p.age) || !isNum(p.height) || !isNum(p.weight)) return null;
     // 國健署「衛公式–2」：先估安靜代謝率；缺少活動資料時採輕度活動 1.4 倍作為介面預設。
@@ -896,7 +907,7 @@
     var calorieFloor = false;
     if (direction === 'loss' && targetBmi >= 18.5) { calorieFloor = maintenance - dailyAdjust < 1200; estimated = Math.max(1200, maintenance - dailyAdjust); }
     if (direction === 'gain') estimated = maintenance + dailyAdjust;
-    var plan = GUIDE_PLANS.reduce(function (best, x) { return Math.abs(x.kcal - estimated) < Math.abs(best.kcal - estimated) ? x : best; }, GUIDE_PLANS[0]);
+    var plan = guidePlanFor(estimated);
     var stagedTarget = direction === 'loss' && p.targetWeight < p.weight * 0.9 ? p.weight * 0.9 : null;
     return { resting: resting, maintenance: maintenance, estimated: estimated, plan: plan, bmi: bmi, bmiText: bmiText,
       targetBmi: targetBmi, direction: direction, weeklyChange: weeklyChange, weeks: direction === 'maintain' ? 0 : Math.ceil(Math.abs(delta) / weeklyChange),
@@ -923,13 +934,13 @@
       var t = r.plan;
       h += '<div class="result profile-result"><div class="row"><span>' + (r.direction === 'loss' ? '減重' : r.direction === 'gain' ? '增重' : '維持') + '參考熱量</span><b>約 ' + fmt(r.estimated, 0) + ' kcal</b></div>' +
         '<div class="row small"><span>目前 BMI ' + fmt(r.bmi, 1) + '（' + r.bmiText + '）</span><span>目標 BMI ' + fmt(r.targetBmi, 1) + '</span></div>' +
-        '<div class="row small"><span>估算維持熱量約 ' + fmt(r.maintenance, 0) + ' kcal</span><span>採用 ' + t.kcal + ' kcal 級距</span></div>' +
+        '<div class="row small"><span>估算維持熱量約 ' + fmt(r.maintenance, 0) + ' kcal</span><span>依 ' + t.kcal + ' kcal 換算份數</span></div>' +
         (r.direction !== 'maintain' ? '<div class="row small"><span>預計每週' + (r.direction === 'loss' ? '減少 ' : '增加 ') + fmt(r.weeklyChange, 2) + ' kg</span><span>約 ' + r.weeks + ' 週</span></div>' : '<p class="hint">目標與目前體重接近，建議採維持方案。</p>') +
         (r.calorieFloor ? '<p class="hint warn">依所選速度計算會低於 1200 kcal，已自動停在 1200 kcal；實際每週變化可能較慢。</p>' : '') +
         (r.unsafeLow ? '<p class="hint warn">此目標體重的 BMI 低於 18.5，不建議套用減重方案。請與醫師或營養師確認合適目標。</p>' : '') +
         (r.stagedTarget ? '<p class="hint warn">目標差距超過目前體重的 10%，建議先以 ' + fmt(r.stagedTarget, 1) + ' kg 為第一階段，再重新評估。</p>' : '') +
         '<div class="stats profile-stats">' + CATS.map(function (c) { return '<div class="stat"><div class="k">' + CAT_SHORT[c] + '</div><div class="v">' + fmt(t[c], 1) + '<small> 份</small></div></div>'; }).join('') + '</div>' +
-        '<p class="hint">另建議乳品 1.5 杯／日；乳品目前不在首頁五類份數中。主食由官方「碗」約略換算為本 App 的 15 g 碳水代換份。</p>' +
+        '<p class="hint">份數依國健署相鄰熱量級距換算並以半份呈現。另建議乳品 1.5 杯／日；乳品目前不在首頁五類份數中。主食由官方「碗」約略換算為本 App 的 15 g 碳水代換份。</p>' +
         '<div class="btn-row"><button class="btn primary" data-act="profile-apply" ' + (r.unsafeLow ? 'disabled' : '') + '>套用為每日均衡方案</button></div></div>';
     }
     return h + '<p class="hint warn">懷孕、哺乳、未滿 18 歲、慢性病、飲食失調或有特殊醫療需求者，請由醫師或營養師個別評估。</p></div>';
