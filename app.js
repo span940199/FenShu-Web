@@ -1034,7 +1034,8 @@
   }
   function usePickerDraft(draft, foodId) {
     var ctx = currentEntryContext();
-    openForm(Object.assign(draft, { date: ctx.date, meal: ctx.meal, time: undefined }));
+    // 套用既有食物時只帶食物資料，不複製食品庫或上一筆紀錄的備註。
+    openForm(Object.assign(draft, { date: ctx.date, meal: ctx.meal, time: undefined, note: '' }));
     if (foodId) form.foodId = foodId;
   }
   function openForm(draft, opts) {
