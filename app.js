@@ -906,9 +906,10 @@
     var p = db.settings.profile || {}, r = profileRecommendation(p);
     var h = '<div class="card" id="profile-card"><h2>個人參考份數<span class="aside">18 歲以上成人</span></h2>' +
       '<p class="hint" style="margin-top:0">依生理性別、年齡、身高與體重估算。未詢問活動量，因此暫以輕度活動計算，只供一般飲食規劃參考。</p>' +
-      '<div class="grid2"><div class="f"><span>生理性別</span><input type="hidden" id="profile-sex" value="' + esc(p.sex || '') + '"><div class="sex-choice" role="group" aria-label="生理性別">' +
-      '<button type="button" data-act="profile-sex" data-v="female" class="' + (p.sex === 'female' ? 'on' : '') + '" aria-pressed="' + (p.sex === 'female' ? 'true' : 'false') + '">女性</button>' +
-      '<button type="button" data-act="profile-sex" data-v="male" class="' + (p.sex === 'male' ? 'on' : '') + '" aria-pressed="' + (p.sex === 'male' ? 'true' : 'false') + '">男性</button></div></div>' +
+      '<div class="grid2"><div class="f custom-select"><span>生理性別</span><input type="hidden" id="profile-sex" value="' + esc(p.sex || '') + '">' +
+      '<button type="button" class="custom-select-trigger ' + (p.sex ? 'selected' : '') + '" data-act="profile-sex-toggle" aria-haspopup="listbox" aria-expanded="false"><span>' + (p.sex === 'female' ? '女性' : p.sex === 'male' ? '男性' : '請選擇') + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"></path></svg></button>' +
+      '<div class="custom-select-menu" role="listbox" hidden><button type="button" role="option" data-act="profile-sex" data-v="female" aria-selected="' + (p.sex === 'female' ? 'true' : 'false') + '"><span>女性</span><i>✓</i></button>' +
+      '<button type="button" role="option" data-act="profile-sex" data-v="male" aria-selected="' + (p.sex === 'male' ? 'true' : 'false') + '"><span>男性</span><i>✓</i></button></div></div>' +
       '<label class="f"><span>年齡</span><div class="unit-in"><input class="num" inputmode="numeric" id="profile-age" value="' + numStr(p.age) + '" placeholder="例如 35"><i>歲</i></div></label>' +
       '<label class="f"><span>身高</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-height" value="' + numStr(p.height) + '" placeholder="例如 165"><i>cm</i></div></label>' +
       '<label class="f"><span>目前體重</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-weight" value="' + numStr(p.weight) + '" placeholder="例如 60"><i>kg</i></div></label>' +
@@ -1349,11 +1350,19 @@
         try { db.settings.profile = readProfile(); save(); render(); toast('已產生參考方案'); }
         catch (profileErr) { toast(profileErr.message); }
         break;
+      case 'profile-sex-toggle':
+        var sexMenu = $('.custom-select-menu'), opening = sexMenu && sexMenu.hidden;
+        if (sexMenu) sexMenu.hidden = !opening;
+        t.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        break;
       case 'profile-sex':
         var sexInput = $('#profile-sex');
         if (sexInput) {
           sexInput.value = t.dataset.v;
-          $$('.sex-choice button').forEach(function (b) { var selected = b === t; b.classList.toggle('on', selected); b.setAttribute('aria-pressed', selected ? 'true' : 'false'); });
+          var trigger = $('.custom-select-trigger'), menu = $('.custom-select-menu');
+          trigger.querySelector('span').textContent = t.dataset.v === 'female' ? '女性' : '男性'; trigger.classList.add('selected'); trigger.setAttribute('aria-expanded', 'false');
+          $$('.custom-select-menu button').forEach(function (b) { b.setAttribute('aria-selected', b === t ? 'true' : 'false'); });
+          menu.hidden = true;
         }
         break;
       case 'profile-weekly':
@@ -1485,6 +1494,10 @@
   });
   // 點畫面其他地方（非輸入框、非按鈕）→ 收起鍵盤
   document.addEventListener('pointerdown', function (ev) {
+    if (!ev.target.closest('.custom-select')) {
+      var menu = $('.custom-select-menu'), trigger = $('.custom-select-trigger');
+      if (menu) menu.hidden = true; if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    }
     var a = document.activeElement;
     if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
     if (ev.target.closest('input,textarea,select,label,button,a,[data-act],[data-tab],[contenteditable]')) return;
