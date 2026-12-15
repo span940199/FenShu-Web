@@ -906,7 +906,9 @@
     var p = db.settings.profile || {}, r = profileRecommendation(p);
     var h = '<div class="card" id="profile-card"><h2>個人參考份數<span class="aside">18 歲以上成人</span></h2>' +
       '<p class="hint" style="margin-top:0">依生理性別、年齡、身高與體重估算。未詢問活動量，因此暫以輕度活動計算，只供一般飲食規劃參考。</p>' +
-      '<div class="grid2"><label class="f"><span>生理性別</span><select id="profile-sex"><option value="">請選擇</option><option value="female" ' + (p.sex === 'female' ? 'selected' : '') + '>女性</option><option value="male" ' + (p.sex === 'male' ? 'selected' : '') + '>男性</option></select></label>' +
+      '<div class="grid2"><div class="f"><span>生理性別</span><input type="hidden" id="profile-sex" value="' + esc(p.sex || '') + '"><div class="sex-choice" role="group" aria-label="生理性別">' +
+      '<button type="button" data-act="profile-sex" data-v="female" class="' + (p.sex === 'female' ? 'on' : '') + '" aria-pressed="' + (p.sex === 'female' ? 'true' : 'false') + '">女性</button>' +
+      '<button type="button" data-act="profile-sex" data-v="male" class="' + (p.sex === 'male' ? 'on' : '') + '" aria-pressed="' + (p.sex === 'male' ? 'true' : 'false') + '">男性</button></div></div>' +
       '<label class="f"><span>年齡</span><div class="unit-in"><input class="num" inputmode="numeric" id="profile-age" value="' + numStr(p.age) + '" placeholder="例如 35"><i>歲</i></div></label>' +
       '<label class="f"><span>身高</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-height" value="' + numStr(p.height) + '" placeholder="例如 165"><i>cm</i></div></label>' +
       '<label class="f"><span>目前體重</span><div class="unit-in"><input class="num" inputmode="decimal" id="profile-weight" value="' + numStr(p.weight) + '" placeholder="例如 60"><i>kg</i></div></label>' +
@@ -1344,6 +1346,13 @@
       case 'profile-calc':
         try { db.settings.profile = readProfile(); save(); render(); toast('已產生參考方案'); }
         catch (profileErr) { toast(profileErr.message); }
+        break;
+      case 'profile-sex':
+        var sexInput = $('#profile-sex');
+        if (sexInput) {
+          sexInput.value = t.dataset.v;
+          $$('.sex-choice button').forEach(function (b) { var selected = b === t; b.classList.toggle('on', selected); b.setAttribute('aria-pressed', selected ? 'true' : 'false'); });
+        }
         break;
       case 'profile-apply':
         var pr = profileRecommendation(db.settings.profile);
