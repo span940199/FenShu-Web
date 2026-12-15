@@ -362,7 +362,7 @@
   function showInstallOnToday() { return !pwa.standalone && !meta.installHidden && (pwa.mobile || pwa.installEvt); }
   function initPwa() {
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-      navigator.serviceWorker.register('sw.js?v=27', { updateViaCache: 'none' }).catch(function () { /* 離線功能失效，不影響使用 */ });
+      navigator.serviceWorker.register('sw.js?v=28', { updateViaCache: 'none' }).catch(function () { /* 離線功能失效，不影響使用 */ });
     }
     if (navigator.storage && navigator.storage.persisted) {
       navigator.storage.persisted().then(function (p) { return p || !navigator.storage.persist ? p : navigator.storage.persist(); })
@@ -908,9 +908,24 @@
     if (direction === 'loss' && targetBmi >= 18.5) { calorieFloor = maintenance - dailyAdjust < 1200; estimated = Math.max(1200, maintenance - dailyAdjust); }
     if (direction === 'gain') estimated = maintenance + dailyAdjust;
     var plan = guidePlanFor(estimated);
+    var proteinMode = p.proteinMode === 'muscle16' ? 'muscle16' : p.proteinMode === 'muscle12' ? 'muscle12' : 'balanced';
+    var proteinRate = proteinMode === 'muscle16' ? 1.6 : proteinMode === 'muscle12' ? 1.2 : null;
+    var proteinGoal = null, starchFloor = false;
+    if (proteinRate) {
+      var proteinWeight = isNum(p.targetWeight) ? p.targetWeight : p.weight;
+      proteinGoal = proteinWeight * proteinRate;
+      // 乳品約 12 g、主食每份約 2 g、蔬菜每份約 1 g，其餘由豆魚蛋肉類補足。
+      var otherProtein = 12 + plan.starch * 2 + plan.vegetable;
+      var neededProteinServings = Math.ceil(Math.max(plan.protein, (proteinGoal - otherProtein) / 7) * 2) / 2;
+      var extraProteinServings = Math.max(0, neededProteinServings - plan.protein);
+      var adjustedStarch = Math.round((plan.starch - extraProteinServings * 55 / 70) * 2) / 2;
+      starchFloor = adjustedStarch < 2;
+      plan.starch = Math.max(2, adjustedStarch); plan.protein = neededProteinServings;
+    }
     var stagedTarget = direction === 'loss' && p.targetWeight < p.weight * 0.9 ? p.weight * 0.9 : null;
     return { resting: resting, maintenance: maintenance, estimated: estimated, plan: plan, bmi: bmi, bmiText: bmiText,
       targetBmi: targetBmi, direction: direction, weeklyChange: weeklyChange, weeks: direction === 'maintain' ? 0 : Math.ceil(Math.abs(delta) / weeklyChange),
+      proteinMode: proteinMode, proteinRate: proteinRate, proteinGoal: proteinGoal, starchFloor: starchFloor,
       stagedTarget: stagedTarget, calorieFloor: calorieFloor, unsafeLow: direction === 'loss' && targetBmi < 18.5 };
   }
   function profileCard() {
@@ -929,6 +944,11 @@
       '<button type="button" class="custom-select-trigger selected" data-act="profile-weekly-toggle" aria-haspopup="listbox" aria-expanded="false"><span>' + (p.weeklyChange === 0.5 ? '0.5 kg／週' : '0.25 kg／週（較溫和）') + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"></path></svg></button>' +
       '<div class="custom-select-menu" role="listbox" hidden><button type="button" role="option" data-act="profile-weekly" data-v="0.25" aria-selected="' + (p.weeklyChange !== 0.5 ? 'true' : 'false') + '"><span>0.25 kg／週（較溫和）</span><i>✓</i></button>' +
       '<button type="button" role="option" data-act="profile-weekly" data-v="0.5" aria-selected="' + (p.weeklyChange === 0.5 ? 'true' : 'false') + '"><span>0.5 kg／週</span><i>✓</i></button></div></div></div>' +
+      '<div class="f custom-select"><span>蛋白質目標</span><input type="hidden" id="profile-protein-mode" value="' + esc(p.proteinMode || 'balanced') + '">' +
+      '<button type="button" class="custom-select-trigger selected" data-act="profile-protein-toggle" aria-haspopup="listbox" aria-expanded="false"><span>' + (p.proteinMode === 'muscle16' ? '加強維持肌肉（1.6 g/kg）' : p.proteinMode === 'muscle12' ? '維持肌肉（1.2 g/kg）' : '官方均衡份數') + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"></path></svg></button>' +
+      '<div class="custom-select-menu" role="listbox" hidden><button type="button" role="option" data-act="profile-protein" data-v="balanced" aria-selected="' + (!p.proteinMode || p.proteinMode === 'balanced' ? 'true' : 'false') + '"><span>官方均衡份數</span><i>✓</i></button>' +
+      '<button type="button" role="option" data-act="profile-protein" data-v="muscle12" aria-selected="' + (p.proteinMode === 'muscle12' ? 'true' : 'false') + '"><span>維持肌肉（1.2 g/kg）</span><i>✓</i></button>' +
+      '<button type="button" role="option" data-act="profile-protein" data-v="muscle16" aria-selected="' + (p.proteinMode === 'muscle16' ? 'true' : 'false') + '"><span>加強維持肌肉（1.6 g/kg）</span><i>✓</i></button></div></div>' +
       '<div class="btn-row"><button class="btn primary" data-act="profile-calc">計算參考方案</button></div>';
     if (r) {
       var t = r.plan;
@@ -937,13 +957,15 @@
         '<div class="row small"><span>估算維持熱量約 ' + fmt(r.maintenance, 0) + ' kcal</span><span>依 ' + t.kcal + ' kcal 換算份數</span></div>' +
         (r.direction !== 'maintain' ? '<div class="row small"><span>預計每週' + (r.direction === 'loss' ? '減少 ' : '增加 ') + fmt(r.weeklyChange, 2) + ' kg</span><span>約 ' + r.weeks + ' 週</span></div>' : '<p class="hint">目標與目前體重接近，建議採維持方案。</p>') +
         (r.calorieFloor ? '<p class="hint warn">依所選速度計算會低於 1200 kcal，已自動停在 1200 kcal；實際每週變化可能較慢。</p>' : '') +
+        (r.proteinGoal ? '<p class="hint">蛋白質目標約 ' + fmt(r.proteinGoal, 0) + ' g／日（以目標體重 × ' + fmt(r.proteinRate, 1) + ' g/kg）；增加的低脂豆魚蛋肉份數會替換部分主食。</p>' : '') +
+        (r.starchFloor ? '<p class="hint warn">此熱量與蛋白質目標會把主食壓得過低，已保留至少 2 份；建議降低減重速度或由營養師調整。</p>' : '') +
         (r.unsafeLow ? '<p class="hint warn">此目標體重的 BMI 低於 18.5，不建議套用減重方案。請與醫師或營養師確認合適目標。</p>' : '') +
         (r.stagedTarget ? '<p class="hint warn">目標差距超過目前體重的 10%，建議先以 ' + fmt(r.stagedTarget, 1) + ' kg 為第一階段，再重新評估。</p>' : '') +
         '<div class="stats profile-stats">' + CATS.map(function (c) { return '<div class="stat"><div class="k">' + CAT_SHORT[c] + '</div><div class="v">' + fmt(t[c], 1) + '<small> 份</small></div></div>'; }).join('') + '</div>' +
         '<p class="hint">份數依國健署相鄰熱量級距換算並以半份呈現。另建議乳品 1.5 杯／日；乳品目前不在首頁五類份數中。主食由官方「碗」約略換算為本 App 的 15 g 碳水代換份。</p>' +
         '<div class="btn-row"><button class="btn primary" data-act="profile-apply" ' + (r.unsafeLow ? 'disabled' : '') + '>套用為每日均衡方案</button></div></div>';
     }
-    return h + '<p class="hint warn">懷孕、哺乳、未滿 18 歲、慢性病、飲食失調或有特殊醫療需求者，請由醫師或營養師個別評估。</p></div>';
+    return h + '<p class="hint warn">懷孕、哺乳、未滿 18 歲、慢性病、飲食失調或有特殊醫療需求者，請由醫師或營養師個別評估。腎臟病或需限制蛋白質者不可自行使用高蛋白選項。</p></div>';
   }
   function readProfile() {
     function read(id, label, lo, hi) {
@@ -955,7 +977,7 @@
     if (sex !== 'female' && sex !== 'male') throw new Error('請選擇生理性別');
     return { sex: sex, age: read('#profile-age', '年齡', 18, 100), height: read('#profile-height', '身高', 120, 220),
       weight: read('#profile-weight', '目前體重', 30, 300), targetWeight: read('#profile-target-weight', '目標體重', 30, 300),
-      weeklyChange: +$('#profile-weekly-change').value };
+      weeklyChange: +$('#profile-weekly-change').value, proteinMode: $('#profile-protein-mode').value };
   }
 
   /* ---------- 設定 ---------- */
@@ -1394,6 +1416,24 @@
           weeklyTrigger.querySelector('span').textContent = t.dataset.v === '0.5' ? '0.5 kg／週' : '0.25 kg／週（較溫和）'; weeklyTrigger.setAttribute('aria-expanded', 'false');
           $$('.custom-select-menu button', weeklyRoot).forEach(function (b) { b.setAttribute('aria-selected', b === t ? 'true' : 'false'); });
           weeklyList.hidden = true;
+        }
+        break;
+      case 'profile-protein-toggle':
+        var proteinSelect = t.closest('.custom-select'), proteinMenu = $('.custom-select-menu', proteinSelect), proteinOpening = proteinMenu && proteinMenu.hidden;
+        $$('.custom-select-menu').forEach(function (m) { if (m !== proteinMenu) m.hidden = true; });
+        $$('.custom-select-trigger').forEach(function (b) { if (b !== t) b.setAttribute('aria-expanded', 'false'); });
+        if (proteinMenu) proteinMenu.hidden = !proteinOpening;
+        t.setAttribute('aria-expanded', proteinOpening ? 'true' : 'false');
+        break;
+      case 'profile-protein':
+        var proteinInput = $('#profile-protein-mode');
+        if (proteinInput) {
+          proteinInput.value = t.dataset.v;
+          var proteinRoot = t.closest('.custom-select'), proteinTrigger = $('.custom-select-trigger', proteinRoot), proteinList = $('.custom-select-menu', proteinRoot);
+          proteinTrigger.querySelector('span').textContent = t.dataset.v === 'muscle16' ? '加強維持肌肉（1.6 g/kg）' : t.dataset.v === 'muscle12' ? '維持肌肉（1.2 g/kg）' : '官方均衡份數';
+          proteinTrigger.setAttribute('aria-expanded', 'false');
+          $$('.custom-select-menu button', proteinRoot).forEach(function (b) { b.setAttribute('aria-selected', b === t ? 'true' : 'false'); });
+          proteinList.hidden = true;
         }
         break;
       case 'profile-apply':
