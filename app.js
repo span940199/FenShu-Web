@@ -362,7 +362,7 @@
   function showInstallOnToday() { return !pwa.standalone && !meta.installHidden && (pwa.mobile || pwa.installEvt); }
   function initPwa() {
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-      navigator.serviceWorker.register('sw.js?v=28', { updateViaCache: 'none' }).catch(function () { /* 離線功能失效，不影響使用 */ });
+      navigator.serviceWorker.register('sw.js?v=29', { updateViaCache: 'none' }).catch(function () { /* 離線功能失效，不影響使用 */ });
     }
     if (navigator.storage && navigator.storage.persisted) {
       navigator.storage.persisted().then(function (p) { return p || !navigator.storage.persist ? p : navigator.storage.persist(); })
@@ -471,10 +471,11 @@
     visibleCats().forEach(function (c) {
       var v = sum.exchanges[c], tv = t ? t[c] : null;
       var pct = (isNum(tv) && tv > 0) ? Math.min(100, v / tv * 100) : 0;
-      var extra = (isNum(tv) && v > tv + 1e-9) ? '<div class="over">比參考多 ' + fmt(v - tv, 2) + ' 份</div>' : '';
+      var over = isNum(tv) && v - tv >= 0.005;   // 剛好等於不算超過
+      var extra = over ? '<div class="over">比參考多 ' + fmt(v - tv, 2) + ' 份</div>' : '';
       h += '<div class="portion"><span class="dot" style="background:var(--' + c + ')"></span><span class="name">' + CAT_NAME[c] + extra + '</span>' +
-        '<span class="val"><b>' + fmt(v, 2) + '</b>' + (isNum(tv) ? '<span> / ' + fmt(tv, 2) + '</span>' : '') + '</span>' +
-        (isNum(tv) ? '<div class="bar"><i style="width:' + pct + '%;background:var(--' + c + ')"></i></div>' : '') + '</div>';
+        '<span class="val' + (over ? ' is-over' : '') + '"><b>' + fmt(v, 2) + '</b>' + (isNum(tv) ? '<span> / ' + fmt(tv, 2) + '</span>' : '') + '</span>' +
+        (isNum(tv) ? '<div class="bar' + (over ? ' is-over' : '') + '"><i style="width:' + (over ? Math.max(0, tv) / v * 100 : pct) + '%;background:var(--' + c + ')"></i></div>' : '') + '</div>';
     });
     if (sum.unassigned) h += '<p class="hint">另有 ' + sum.unassigned + ' 筆未分配類別（營養素與熱量仍有計入）</p>';
     h += '</div>';
@@ -1052,15 +1053,16 @@
       '<small>' + fmt(f.defaultAmount, 1) + ' ' + esc(f.unit) + ' · ' + (exChips(ex) || '未設定份數') + '</small></button></div>';
   }
   function foodPickerHtml(q) {
-    q = (q || '').trim().toLowerCase();
+    var raw = (q || '').trim(); // 保留原本大小寫，搜尋不到時要帶進食品名稱
+    q = raw.toLowerCase();
     var foods = db.foods.filter(function (f) { return !q || (f.name + ' ' + (f.brand || '')).toLowerCase().indexOf(q) >= 0; })
       .sort(function (a, b) { return (+b.favorite - +a.favorite) || ((b.lastUsed || 0) - (a.lastUsed || 0)) || a.name.localeCompare(b.name, 'zh-Hant'); });
     var h = '<div class="food-picker"><div class="section-t picker-title">選擇食物<span>搜尋後點一下即可帶入</span></div>' +
       '<div class="food-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg>' +
-      '<input type="search" id="entry-food-q" aria-label="搜尋食物" placeholder="搜尋食物或品牌" value="' + esc(q) + '" autocomplete="off">' +
+      '<input type="search" id="entry-food-q" aria-label="搜尋食物" placeholder="搜尋食物或品牌" value="' + esc(raw) + '" autocomplete="off">' +
       (q ? '<button type="button" data-act="picker-clear" aria-label="清除搜尋">×</button>' : '') + '</div>';
     if (q) {
-      h += '<div class="picker-list">' + (foods.length ? foods.slice(0, 12).map(pickerFoodRow).join('') : '<div class="empty">找不到符合的食物</div>') + '</div>';
+      h += '<div class="picker-list">' + (foods.length ? foods.slice(0, 12).map(pickerFoodRow).join('') : '<div class="picker-none"><p>找不到「' + esc(raw) + '」</p><button type="button" data-act="picker-new">＋ 用「' + esc(raw) + '」新增紀錄</button></div>') + '</div>';
     } else {
       var recent = recentFoods(8), favorites = foods.filter(function (f) { return f.favorite; }).slice(0, 8);
       if (recent.length) h += '<div class="picker-label">最近使用</div><div class="quick-foods">' + recent.map(function (e) {
@@ -1084,6 +1086,14 @@
     // 套用既有食物時只帶食物資料，不複製食品庫或上一筆紀錄的備註。
     openForm(Object.assign(draft, { date: ctx.date, meal: ctx.meal, time: undefined, note: '' }));
     if (foodId) form.foodId = foodId;
+  }
+  /** 搜尋不到時，把輸入的字帶進食品名稱。原本已有別的食物就整筆換掉，名稱還空著時保留已填的內容。 */
+  function usePickerText() {
+    var name = form ? (form.foodQ || '').trim() : ''; if (!name) return;
+    var el = $('#sheet-root [data-f=name]');
+    if (el.value.trim()) usePickerDraft({ name: name });
+    else { el.value = name; form.foodQ = ''; renderFoodPicker(); updateForm(); }
+    $('#sheet-root [data-f=name]').scrollIntoView({ block: 'center' });
   }
   function openForm(draft, opts) {
     opts = opts || {};
@@ -1374,6 +1384,7 @@
         var pe = db.entries.find(function (x) { return x.id === id; });
         if (pe) usePickerDraft(entryToDraft(pe));
         break;
+      case 'picker-new': usePickerText(); break;
       case 'picker-fav':
         var pff = db.foods.find(function (x) { return x.id === id; });
         if (pff) { pff.favorite = !pff.favorite; save(); renderFoodPicker(); }
@@ -1550,7 +1561,10 @@
     if (ev.key === 'Escape' && form) { closeForm(); return; }
     // 單行輸入框按 Enter／完成 → 收起鍵盤
     var t = ev.target;
-    if (ev.key === 'Enter' && t.tagName === 'INPUT' && !ev.isComposing) { ev.preventDefault(); t.blur(); }
+    if (ev.key === 'Enter' && t.tagName === 'INPUT' && !ev.isComposing) {
+      ev.preventDefault(); t.blur();
+      if (t.id === 'entry-food-q' && $('#entry-food-picker [data-act=picker-new]')) usePickerText(); // 找不到時按 Enter 直接帶入
+    }
   });
   document.addEventListener('compositionend', function (ev) {
     var t = ev.target;
