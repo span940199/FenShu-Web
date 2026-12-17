@@ -572,18 +572,18 @@
     weightPts = { pts: pts, W: W, H: H, T: T, B: B };
     var g = '';
     [lo, (lo + hi) / 2, hi].forEach(function (v) {
-      g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#ebe8e1" stroke-width="1"/>' +
+      g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" style="stroke:var(--chart-grid)" stroke-width="1"/>' +
         '<text x="' + (L - 6) + '" y="' + (y(v) + 3.5) + '" text-anchor="end" class="ax">' + fmt(v, 1) + '</text>';
     });
     var end = addDays(start, days - 1);
     g += '<text x="' + L + '" y="' + (H - 8) + '" class="ax">' + shortDate(start).split(' ')[0] + '</text>' +
       '<text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end" class="ax">' + shortDate(end).split(' ')[0] + '</text>';
-    if (pts.length > 1) g += '<path d="' + pts.map(function (p, i) { return (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.ya.toFixed(1); }).join('') + '" fill="none" stroke="#11805a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
-    g += pts.map(function (p) { return '<circle cx="' + p.x + '" cy="' + p.y + '" r="4" fill="#4fb886" stroke="#fff" stroke-width="2"/>'; }).join('');
-    g += '<line id="wx" y1="' + T + '" y2="' + (H - B) + '" stroke="#8f8b82" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>' +
+    if (pts.length > 1) g += '<path d="' + pts.map(function (p, i) { return (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.ya.toFixed(1); }).join('') + '" fill="none" style="stroke:var(--chart-line)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    g += pts.map(function (p) { return '<circle cx="' + p.x + '" cy="' + p.y + '" r="4" style="fill:var(--chart-dot);stroke:var(--card)" stroke-width="2"/>'; }).join('');
+    g += '<line id="wx" y1="' + T + '" y2="' + (H - B) + '" style="stroke:var(--muted)" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>' +
       '<rect id="whit" x="' + L + '" y="0" width="' + (W - L - R) + '" height="' + H + '" fill="transparent"/>';
     return '<div class="wchart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="體重趨勢圖">' + g + '</svg><div class="wtip" id="wtip"></div></div>' +
-      '<div class="legend" style="margin-top:4px"><span style="--c:#4fb886">每次測量</span>' + (pts.length > 1 ? '<span style="--c:#11805a">7 日平均</span>' : '') + '</div>';
+      '<div class="legend" style="margin-top:4px"><span style="--c:var(--chart-dot)">每次測量</span>' + (pts.length > 1 ? '<span style="--c:var(--chart-line)">7 日平均</span>' : '') + '</div>';
   }
   function bindWeightChart() {
     var hit = $('#whit'); if (!hit || !weightPts) return;
@@ -618,7 +618,7 @@
     if (e.exchangeStatus === 'estimated') chips += '<span class="chip">估算</span>';
     if ((e.tags || []).indexOf('dairy') >= 0) chips += '<span class="chip">乳品</span>';
     var amt = (e.time ? dispTime(e.time) + ' · ' : '') + (isNum(e.amount) ? fmt(e.amount, 1) + ' ' + esc(e.unit || '') : '');
-    if ((e.tags || []).indexOf('mark') >= 0) chips += '<span class="chip" style="color:#b3402f">NG食物</span>';
+    if ((e.tags || []).indexOf('mark') >= 0) chips += '<span class="chip" style="color:var(--mark)">NG食物</span>';
     return '<div class="entry" data-act="edit" data-id="' + e.id + '"><div><div class="t">' + esc(e.name) + '</div>' +
       '<div class="s">' + amt + (e.brand ? ' · ' + esc(e.brand) : '') + '</div><div class="chips">' + chips + '</div></div>' +
       '<div class="r">' + (db.settings.showCalories ? '<div>' + (isNum(e.actualCalories) ? fmt(e.actualCalories, 0) + ' kcal' : '— kcal') + '</div><div class="src">' + SRC_SHORT[e.calorieSource || 'unknown'] + '</div>' : '') + '</div></div>';
@@ -994,7 +994,11 @@
     if (s.plan === 'none') h += '<p class="hint">只記錄、不顯示參考份數。</p>';
     h += '<p class="hint">所有份數都是參考，不是上限。超過時不會出現警告。</p></div>';
 
+    var look = fenshuTheme.get();
     h += '<div class="card"><h2>顯示</h2>' +
+      '<div class="f" style="margin:0 0 6px"><span>外觀</span><div class="seg">' + [['system', '跟隨系統'], ['light', '淺色'], ['dark', '深色']].map(function (o) {
+        return '<button data-act="appearance" data-v="' + o[0] + '" class="' + (look === o[0] ? 'on' : '') + '" aria-pressed="' + (look === o[0]) + '">' + o[1] + '</button>';
+      }).join('') + '</div></div>' +
       toggle('hideFruit', '隱藏首頁水果卡片', '水果仍可在飲食紀錄中使用') +
       toggle('showCalories', '顯示熱量', '') +
       toggle('showWeight', '記錄體重', '今日頁顯示體重欄位、歷史頁顯示趨勢；不強迫量體重') +
@@ -1466,6 +1470,7 @@
       case 'fav': var f3 = db.foods.find(function (x) { return x.id === id; }); if (f3) { f3.favorite = !f3.favorite; save(); render(); } break;
       case 'range': ui.range = +t.dataset.v; render(); break;
       case 'goto': ui.date = t.dataset.v; ui.tab = 'today'; render(); window.scrollTo(0, 0); break;
+      case 'appearance': fenshuTheme.set(t.dataset.v); render(); break;
       case 'plan': db.settings.plan = t.dataset.v; save(); render(); break;
       case 'export-json': case 'backup': backupNow(); break;
       case 'sheet-connect': sheetConnect(); break;

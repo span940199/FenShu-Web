@@ -12,7 +12,24 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles.css?v=30">
+<script>
+/* 外觀：只存在這台裝置，不進備份。放在樣式表之前，開啟時才不會先閃一下淺色 */
+var fenshuTheme = (function () {
+  var KEY = 'fxlog.appearance', mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  function get() { try { var v = localStorage.getItem(KEY); return v === 'light' || v === 'dark' ? v : 'system'; } catch (e) { return 'system'; } }
+  function apply() {
+    var v = get(), dark = v === 'dark' || (v === 'system' && !!mq && mq.matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.querySelector('meta[name=theme-color]').content = dark ? '#121211' : '#f5f3ee';
+  }
+  function set(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* ignore */ } apply(); }
+  if (mq && mq.addEventListener) mq.addEventListener('change', apply);
+  window.addEventListener('storage', function (ev) { if (ev.key === KEY) apply(); });
+  apply();
+  return { get: get, set: set };
+})();
+</script>
+<link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body>
 <div id="app">
@@ -26,8 +43,8 @@
 </nav>
 <div id="sheet-root"></div>
 <div id="toast" role="status"></div>
-<script src="calc.js?v=30"></script>
-<script src="xlsx.js?v=30"></script>
-<script src="app.js?v=30"></script>
+<script src="calc.js?v=31"></script>
+<script src="xlsx.js?v=31"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>
