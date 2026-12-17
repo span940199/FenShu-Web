@@ -49,7 +49,7 @@
           high: { starch: 7, protein: 9, fruit: 0, vegetable: 2, fat: 2 }
         }
       },
-      hideFruit: false, showCalories: true, showWeight: true, weightV: 1, proteinFat: 'mid'
+      hideFruit: false, showCalories: false, kcalV: 1, showWeight: true, weightV: 1, proteinFat: 'mid'
     };
   }
   function seedFoods() {
@@ -101,6 +101,7 @@
       settings: (function () {
         var st = mergeSettings(defaultSettings(), d.settings);
         if (!d.settings || !d.settings.weightV) { st.showWeight = true; st.weightV = 1; }
+        if (!d.settings || !d.settings.kcalV) { st.showCalories = false; st.kcalV = 1; } // 熱量是估算值，改為預設不顯示
         return st;
       })()
     };
@@ -477,11 +478,11 @@
         '<span class="val' + (over ? ' is-over' : '') + '"><b>' + fmt(v, 2) + '</b>' + (isNum(tv) ? '<span> / ' + fmt(tv, 2) + '</span>' : '') + '</span>' +
         (isNum(tv) ? '<div class="bar' + (over ? ' is-over' : '') + '"><i style="width:' + (over ? Math.max(0, tv) / v * 100 : pct) + '%;background:var(--' + c + ')"></i></div>' : '') + '</div>';
     });
-    if (sum.unassigned) h += '<p class="hint">另有 ' + sum.unassigned + ' 筆未分配類別（營養素與熱量仍有計入）</p>';
+    if (sum.unassigned) h += '<p class="hint">另有 ' + sum.unassigned + ' 筆未分配類別（營養素仍有計入）</p>';
     h += '</div>';
 
     // 熱量與營養素
-    h += '<div class="card"><h2>實際營養<span class="aside">依各筆紀錄加總，熱量每筆只計一次</span></h2>';
+    h += '<div class="card"><h2>實際營養<span class="aside">依各筆紀錄加總</span></h2>';
     if (!list.length) {
       h += '<div class="empty">今天還沒有紀錄。<br>未記錄不等於 0。</div>';
     } else {
@@ -495,7 +496,7 @@
           return '<div class="stat"><div class="k">' + m[1] + '</div><div class="v">' + fmt(sum.macros[m[0]], 1) + '<small> g</small></div>' +
             (u ? '<div class="src">' + u + ' 筆未知</div>' : '') + '</div>';
         }).join('') + '</div>';
-      if (sum.macrosEstimated) h += '<p class="hint">其中 ' + sum.macrosEstimated + ' 筆沒有營養標示，依份數估算（主食每份約碳水 15 g、蛋白質 2 g）。</p>';
+      if (sum.macrosEstimated) h += '<p class="hint">其中 ' + sum.macrosEstimated + ' 筆的營養素是依份數估算（主食每份約碳水 15 g、蛋白質 2 g）。</p>';
       h += '<details class="more"><summary>營養素當量（分析用）</summary>' +
         '<div class="stats" style="margin-top:8px"><div class="stat"><div class="k">碳水 ÷ 15</div><div class="v">' + fmt(sum.equivalents.carbs, 2) + '</div></div>' +
         '<div class="stat"><div class="k">蛋白質 ÷ 7</div><div class="v">' + fmt(sum.equivalents.protein, 2) + '</div></div>' +
@@ -522,8 +523,8 @@
       feelScale('energy', '精神', ['很差', '差', '普通', '好', '很好'], d.energy) +
       feelScale('headache', '頭痛', ['無', '輕微', '中等', '明顯'], d.headache) +
       '<label class="f"><span>運動／計步</span><input type="text" data-day="exercise" value="' + esc(d.exercise || '') + '" placeholder="例如：散步 30 分鐘、8000 步"></label>' +
-      '<div class="grid2"><label class="f"><span>喝水</span><input type="text" data-day="water" value="' + esc(d.water || '') + '" placeholder="例如：2000 mL"></label>' +
-      '<label class="f"><span>排便</span><input type="text" data-day="bowel" value="' + esc(d.bowel || '') + '" placeholder="例如：1 次"></label></div>' +
+      '<div class="grid2"><label class="f"><span>喝水</span><input type="text" data-day="water" value="' + esc(d.water || '') + '" placeholder="2000 mL"></label>' +
+      '<label class="f"><span>排便</span><input type="text" data-day="bowel" value="' + esc(d.bowel || '') + '" placeholder="1 次"></label></div>' +
       '<label class="f"><span>備註</span><textarea data-day="note" placeholder="聚餐、旅行、心情…">' + esc(d.note || '') + '</textarea></label>' +
       '</details></div>';
     return h;
@@ -617,10 +618,10 @@
     if (!chips) chips = '<span class="chip">未分配類別</span>';
     if (e.exchangeStatus === 'estimated') chips += '<span class="chip">估算</span>';
     if ((e.tags || []).indexOf('dairy') >= 0) chips += '<span class="chip">乳品</span>';
-    var amt = (e.time ? dispTime(e.time) + ' · ' : '') + (isNum(e.amount) ? fmt(e.amount, 1) + ' ' + esc(e.unit || '') : '');
+    var info = [e.time ? dispTime(e.time) : '', isNum(e.amount) ? fmt(e.amount, 1) + ' ' + esc(e.unit || '') : '', esc(e.brand || '')].filter(Boolean).join(' · ');
     if ((e.tags || []).indexOf('mark') >= 0) chips += '<span class="chip" style="color:var(--mark)">NG食物</span>';
     return '<div class="entry" data-act="edit" data-id="' + e.id + '"><div><div class="t">' + esc(e.name) + '</div>' +
-      '<div class="s">' + amt + (e.brand ? ' · ' + esc(e.brand) : '') + '</div><div class="chips">' + chips + '</div></div>' +
+      '<div class="s">' + info + '</div><div class="chips">' + chips + '</div></div>' +
       '<div class="r">' + (db.settings.showCalories ? '<div>' + (isNum(e.actualCalories) ? fmt(e.actualCalories, 0) + ' kcal' : '— kcal') + '</div><div class="src">' + SRC_SHORT[e.calorieSource || 'unknown'] + '</div>' : '') + '</div></div>';
   }
 
@@ -848,7 +849,7 @@
     // 每週
     var weeks = {};
     info.forEach(function (x) { var d = parseYmd(x.date), wd = (d.getDay() + 6) % 7; var mon = addDays(x.date, -wd); (weeks[mon] = weeks[mon] || []).push(x); });
-    h += '<div class="card"><h2>每週摘要<span class="aside">平均只計完整日</span></h2><table class="mini"><tr><th>週（一起）</th><th>記錄</th><th>完整</th>' + cats.map(function (c) { return '<th>' + CAT_SHORT[c].slice(0, 2) + '</th>'; }).join('') + '</tr>';
+    h += '<div class="card"><h2>每週摘要<span class="aside">週一開始，平均只計完整日</span></h2><table class="mini"><tr><th>週</th><th>記錄</th><th>完整</th>' + cats.map(function (c) { return '<th>' + CAT_SHORT[c].slice(0, 2) + '</th>'; }).join('') + '</tr>';
     Object.keys(weeks).sort().reverse().forEach(function (w) {
       var xs = weeks[w], comp = xs.filter(function (x) { return x.meta.complete && x.list.length; });
       h += '<tr><td>' + shortDate(w).split(' ')[0] + '</td><td>' + xs.filter(function (x) { return x.list.length; }).length + '</td><td>' + comp.length + '</td>' +
@@ -1000,9 +1001,9 @@
         return '<button data-act="appearance" data-v="' + o[0] + '" class="' + (look === o[0] ? 'on' : '') + '" aria-pressed="' + (look === o[0]) + '">' + o[1] + '</button>';
       }).join('') + '</div></div>' +
       toggle('hideFruit', '隱藏首頁水果卡片', '水果仍可在飲食紀錄中使用') +
-      toggle('showCalories', '顯示熱量', '') +
+      toggle('showCalories', '顯示熱量', '熱量是由份數換算的概略值，可能和實際有落差') +
       toggle('showWeight', '記錄體重', '今日頁顯示體重欄位、歷史頁顯示趨勢；不強迫量體重') +
-      '<label class="f"><span>蛋白質份數的預設脂肪等級 <em>（只在沒有標示熱量或完整營養素時用來估算）</em></span><select data-set="proteinFat">' +
+      '<label class="f"><span>蛋白質份數的預設脂肪等級 <em>（用來估算熱量）</em></span><select data-set="proteinFat">' +
       ['low', 'mid', 'high'].map(function (k) { return '<option value="' + k + '" ' + (s.proteinFat === k ? 'selected' : '') + '>' + PF_NAME[k] + '</option>'; }).join('') + '</select></label></div>';
 
     h += sheetCard();
@@ -1023,7 +1024,7 @@
     h += '<div class="card"><h2>關於份數</h2><table class="mini">' +
       [['主食', '15 g 碳水', '70'], ['低／中／高脂肉類', '7 g 蛋白質', '55／75／120'], ['水果', '15 g 碳水', '60'], ['蔬菜', '100 g 生重', '25'], ['油脂／堅果', '5 g 脂肪', '45']]
         .map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + ' kcal</td></tr>'; }).join('') + '</table>' +
-      '<p class="hint">熱量每筆只取一個來源：標示熱量 → 三大營養素 4/4/9 推算 → 代換份參考熱量 → 未知。份數方案不是醫療處方，建議由營養師確認鈣質、纖維、維生素 C 與總熱量是否足夠。</p></div>';
+      '<p class="hint">熱量依食物份數估算；以前填過營養標示的紀錄，沿用標示的數字。份數方案不是醫療處方，建議由營養師確認鈣質、纖維、維生素 C 與總熱量是否足夠。</p></div>';
     return h;
   }
   function toggle(k, label, sub) {
@@ -1056,48 +1057,31 @@
       '<button type="button" class="pick-main" data-act="picker-use" data-id="' + f.id + '"><b>' + esc(f.name) + '</b>' + (f.brand ? '<span>' + esc(f.brand) + '</span>' : '') +
       '<small>' + fmt(f.defaultAmount, 1) + ' ' + esc(f.unit) + ' · ' + (exChips(ex) || '未設定份數') + '</small></button></div>';
   }
-  function foodPickerHtml(q) {
-    var raw = (q || '').trim(); // 保留原本大小寫，搜尋不到時要帶進食品名稱
-    q = raw.toLowerCase();
-    var foods = db.foods.filter(function (f) { return !q || (f.name + ' ' + (f.brand || '')).toLowerCase().indexOf(q) >= 0; })
-      .sort(function (a, b) { return (+b.favorite - +a.favorite) || ((b.lastUsed || 0) - (a.lastUsed || 0)) || a.name.localeCompare(b.name, 'zh-Hant'); });
-    var h = '<div class="food-picker"><div class="section-t picker-title">選擇食物<span>搜尋後點一下即可帶入</span></div>' +
-      '<div class="food-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg>' +
-      '<input type="search" id="entry-food-q" aria-label="搜尋食物" placeholder="搜尋食物或品牌" value="' + esc(raw) + '" autocomplete="off">' +
-      (q ? '<button type="button" data-act="picker-clear" aria-label="清除搜尋">×</button>' : '') + '</div>';
-    if (q) {
-      h += '<div class="picker-list">' + (foods.length ? foods.slice(0, 12).map(pickerFoodRow).join('') : '<div class="picker-none"><p>找不到「' + esc(raw) + '」</p><button type="button" data-act="picker-new">＋ 用「' + esc(raw) + '」新增紀錄</button></div>') + '</div>';
-    } else {
-      var recent = recentFoods(8), favorites = foods.filter(function (f) { return f.favorite; }).slice(0, 8);
-      if (recent.length) h += '<div class="picker-label">最近使用</div><div class="quick-foods">' + recent.map(function (e) {
-        return '<button type="button" data-act="picker-recent" data-id="' + e.id + '"><b>' + esc(e.name) + '</b><small>' + (isNum(e.amount) ? fmt(e.amount, 1) + ' ' + esc(e.unit) : '直接套用') + '</small></button>';
-      }).join('') + '</div>';
-      h += '<div class="picker-label">我的常用</div>' + (favorites.length ? '<div class="picker-list">' + favorites.map(pickerFoodRow).join('') + '</div>' : '<p class="hint">尚未加入常用。可搜尋食物後點星號，或儲存紀錄時點愛心。</p>');
-    }
+  /** 最近使用與我的常用：點一下帶入。兩者都沒有時整塊不顯示，直接手動輸入。 */
+  function foodPickerHtml() {
+    var recent = recentFoods(8), favorites = db.foods.filter(function (f) { return f.favorite; })
+      .sort(function (a, b) { return ((b.lastUsed || 0) - (a.lastUsed || 0)) || a.name.localeCompare(b.name, 'zh-Hant'); }).slice(0, 8);
+    if (!recent.length && !favorites.length) return '';
+    var h = '<div class="food-picker">';
+    if (recent.length) h += '<div class="picker-label">最近使用</div><div class="quick-foods">' + recent.map(function (e) {
+      return '<button type="button" data-act="picker-recent" data-id="' + e.id + '"><b>' + esc(e.name) + '</b><small>' + (isNum(e.amount) ? fmt(e.amount, 1) + ' ' + esc(e.unit) : '直接套用') + '</small></button>';
+    }).join('') + '</div>';
+    if (favorites.length) h += '<div class="picker-label">我的常用</div><div class="picker-list">' + favorites.map(pickerFoodRow).join('') + '</div>';
     return h + '<div class="picker-divider"><span>或手動輸入</span></div></div>';
   }
   function renderFoodPicker() {
-    var el = $('#entry-food-picker'); if (!el || !form) return;
-    el.innerHTML = foodPickerHtml(form.foodQ || '');
-    var q = $('#entry-food-q'); if (q && form.foodQ) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    var el = $('#entry-food-picker'); if (el && form) el.innerHTML = foodPickerHtml();
   }
   function currentEntryContext() {
     var root = $('#sheet-root'), meal = $('#meal-seg button.on', root);
     return { date: ($('[data-f=date]', root) || {}).value || ui.date, meal: meal ? meal.dataset.v : guessMeal() };
   }
   function usePickerDraft(draft, foodId) {
-    var ctx = currentEntryContext();
+    var ctx = currentEntryContext(), touched = form && form.timeTouched, time = touched ? $('#sheet-root [data-f=time]').value : undefined;
     // 套用既有食物時只帶食物資料，不複製食品庫或上一筆紀錄的備註。
-    openForm(Object.assign(draft, { date: ctx.date, meal: ctx.meal, time: undefined, note: '' }));
+    openForm(Object.assign(draft, { date: ctx.date, meal: ctx.meal, time: time, note: '' }));
+    form.timeTouched = touched;
     if (foodId) form.foodId = foodId;
-  }
-  /** 搜尋不到時，把輸入的字帶進食品名稱。原本已有別的食物就整筆換掉，名稱還空著時保留已填的內容。 */
-  function usePickerText() {
-    var name = form ? (form.foodQ || '').trim() : ''; if (!name) return;
-    var el = $('#sheet-root [data-f=name]');
-    if (el.value.trim()) usePickerDraft({ name: name });
-    else { el.value = name; form.foodQ = ''; renderFoodPicker(); updateForm(); }
-    $('#sheet-root [data-f=name]').scrollIntoView({ block: 'center' });
   }
   function openForm(draft, opts) {
     opts = opts || {};
@@ -1105,16 +1089,17 @@
     form = { mode: mode, id: opts.id || null, ex: {}, prevAmount: isNum(draft.amount) && draft.amount > 0 ? draft.amount : null };
     CATS.forEach(function (c) { form.ex[c] = draft.exchanges && isNum(draft.exchanges[c]) ? draft.exchanges[c] : null; });
     var per = copyObj(draft.per || {});
-    // 表單不再要求另一個「標示基準量」；舊資料先換算成這次食用量的營養值。
+    // 表單不填營養標示；以前填過的（或食品內建的）放在 form.per 沿用，先換算成這次食用量的營養值。
     if (isNum(draft.amount) && draft.amount > 0 && isNum(draft.basisAmount) && draft.basisAmount > 0 && draft.amount !== draft.basisAmount) {
       var perScale = draft.amount / draft.basisAmount;
       ['kcal', 'carbs', 'protein', 'fat'].forEach(function (k) { if (isNum(per[k])) per[k] *= perScale; });
     }
+    form.per = per;
     var title = mode === 'food' ? (form.id ? '編輯常用食品' : '新增常用食品') : (form.id ? '編輯紀錄' : '新增紀錄');
     var tags = draft.tags || [];
     var h = '<div class="sheet-backdrop" data-act="close-bg"><div class="sheet" role="dialog" aria-label="' + title + '"><div class="grab"></div>' +
       '<div class="sheet-head"><h2>' + title + '</h2><button class="btn ghost" data-act="close">取消</button></div>' +
-      (mode === 'entry' && !form.id ? '<div id="entry-food-picker">' + foodPickerHtml('') + '</div>' : '') +
+      (mode === 'entry' && !form.id ? '<div id="entry-food-picker">' + foodPickerHtml() + '</div>' : '') +
       (mode === 'entry'
         // 存為常用：名稱左邊的愛心，儲存時一併存進常用（同名的會更新，不重複新增）
         ? '<div class="f"><span>食品名稱</span><div class="name-row"><button type="button" class="heart-btn" data-act="toggle-fav" aria-pressed="false" aria-label="存為常用食品">♡</button>' +
@@ -1122,7 +1107,7 @@
         : '<label class="f"><span>食品名稱</span><input type="text" data-f="name" value="' + esc(draft.name || '') + '" placeholder="例如：鮭魚飯糰"></label>') +
       '<label class="f"><span>品牌 <em>（選填）</em></span><input type="text" data-f="brand" value="' + esc(draft.brand || '') + '"></label>';
     if (mode === 'entry') {
-      var tm = (form.id && draft.time !== undefined) ? draft.time : nowTime(); // 新增時一律先帶入現在時間，可自行調整
+      var tm = draft.time !== undefined ? draft.time : mealTime(draft.meal || guessMeal(), draft.date || ui.date);
       h += '<div class="grid2"><label class="f"><span>日期</span><input type="date" data-f="date" value="' + (draft.date || ui.date) + '"></label>' +
         '<label class="f"><span>時間 <em>（選填）</em></span><input type="time" data-f="time" value="' + esc(tm || '') + '"></label></div>' +
         '<div class="section-t">餐別</div><div class="seg" id="meal-seg">' + MEALS.map(function (m) {
@@ -1137,12 +1122,7 @@
         return '<label class="f"><span><span class="dot" style="display:inline-block;width:8px;height:8px;background:var(--' + c + ');margin-right:4px"></span>' + CAT_SHORT[c] + '</span><input class="num" inputmode="decimal" data-ex="' + c + '" value="' + (form.ex[c] !== null ? fmt(form.ex[c], 2) : '') + '"></label>';
       }).join('') +
       '<label class="f"><span>肉類脂肪等級</span><select data-f="proteinFat">' + ['low', 'mid', 'high'].map(function (k) { return '<option value="' + k + '" ' + ((draft.proteinFat || db.settings.proteinFat) === k ? 'selected' : '') + '>' + PF_NAME[k].split('（')[0] + '</option>'; }).join('') + '</select></label></div>' +
-      '<p class="hint">一顆蛋約 1 份中脂肉類，肉、蛋本身的天然脂肪已包含，不另計油脂／堅果份數；只有額外烹調用油與堅果才記在這類。混合食品可手動拆解，或留空為「未分配」。改變食用量時份數會等比例調整。</p>' +
-      '<div class="section-t">營養標示（本次食用量，選填）</div><div class="grid2">' +
-      '<label class="f"><span>熱量 <em>エネルギー</em></span><div class="unit-in"><input class="num" inputmode="decimal" data-f="kcal" value="' + numStr(per.kcal) + '"><i>kcal</i></div></label>' +
-      '<label class="f"><span>碳水化合物 <em>炭水化物</em></span><div class="unit-in"><input class="num" inputmode="decimal" data-f="carbs" value="' + numStr(per.carbs) + '"><i>g</i></div></label>' +
-      '<label class="f"><span>蛋白質 <em>たんぱく質</em></span><div class="unit-in"><input class="num" inputmode="decimal" data-f="protein" value="' + numStr(per.protein) + '"><i>g</i></div></label>' +
-      '<label class="f"><span>脂肪 <em>脂質</em></span><div class="unit-in"><input class="num" inputmode="decimal" data-f="fat" value="' + numStr(per.fat) + '"><i>g</i></div></label></div>' +
+      '<p class="hint">一顆蛋約 1 份中脂肉類，肉、蛋本身的天然脂肪已包含，不另計油脂／堅果份數；只有額外烹調用油與堅果才記在這類。混合食品可手動拆解，至少要填一項。改變食用量時份數會等比例調整。</p>' +
       '<div class="checks"><label class="check"><input type="checkbox" data-f="estimated" ' + (draft.estimated ? 'checked' : '') + '>份數為估算</label>' +
       TAGS.map(function (t) { return '<label class="check"><input type="checkbox" data-tag="' + t[0] + '" ' + (tags.indexOf(t[0]) >= 0 ? 'checked' : '') + '>' + t[1] + '</label>'; }).join('') + '</div>' +
       '<div id="form-preview"></div>' +
@@ -1154,6 +1134,14 @@
     $('#sheet-root').innerHTML = h;
     document.body.style.overflow = 'hidden';
     updateForm();
+  }
+  /** 新增時帶入的時間：今天而且正好是這一餐的時段就用現在，其他情況（補記、先記）用這餐的常見時間。 */
+  var MEAL_TIME = { breakfast: '08:00', lunch: '12:00', snack: '15:30', dinner: '18:30' };
+  function mealTime(meal, date) { return date === todayStr() && meal === guessMeal() ? nowTime() : MEAL_TIME[meal]; }
+  /** 新增時換餐別或日期，時間跟著調整；自己改過時間就不再動。 */
+  function syncMealTime() {
+    if (!form || form.mode !== 'entry' || form.id || form.timeTouched) return;
+    var ctx = currentEntryContext(); $('#sheet-root [data-f=time]').value = mealTime(ctx.meal, ctx.date);
   }
   function guessMeal() { var hr = new Date().getHours(); return hr < 10 ? 'breakfast' : hr < 15 ? 'lunch' : hr < 17 ? 'snack' : 'dinner'; }
   function closeForm() { $('#sheet-root').innerHTML = ''; document.body.style.overflow = ''; form = null; }
@@ -1167,7 +1155,7 @@
     v.time = form.mode === 'entry' ? g('time') : null;
     var mealBtn = $('#meal-seg button.on', root); v.meal = mealBtn ? mealBtn.dataset.v : 'snack';
     v.amount = n('amount', '食用量'); v.basisAmount = v.amount;
-    v.per = { kcal: n('kcal', '熱量'), carbs: n('carbs', '碳水'), protein: n('protein', '蛋白質'), fat: n('fat', '脂肪') };
+    v.per = {}; ['kcal', 'carbs', 'protein', 'fat'].forEach(function (k) { v.per[k] = isNum(form.per[k]) ? form.per[k] : null; });
     v.proteinFat = g('proteinFat');
     v.estimated = $('[data-f=estimated]', root).checked;
     v.tags = $$('[data-tag]', root).filter(function (i) { return i.checked; }).map(function (i) { return i.dataset.tag; });
@@ -1177,7 +1165,7 @@
     var hasPer = ['kcal', 'carbs', 'protein', 'fat'].some(function (k) { return v.per[k] !== null; });
     if (form.mode === 'food') {
       if (v.amount === null || v.amount <= 0) errs.push('請輸入大於零的預設食用量');
-    } else if (hasPer && v.amount === null) errs.push('填了營養標示時，需要實際食用量');
+    } else if (hasPer && v.amount === null) errs.push('這筆沿用以前的標示數字，請填實際食用量');
     if (form.mode === 'entry' && !/^\d{4}-\d{2}-\d{2}$/.test(v.date || '')) errs.push('請選擇日期');
     return { errors: errs, v: v };
   }
@@ -1186,17 +1174,23 @@
     var r = readForm(), out = $('#form-preview'); if (!out) return;
     if (r.errors.length) { out.innerHTML = '<div class="result">' + r.errors.map(function (e) { return '<div class="err">' + esc(e) + '</div>'; }).join('') + '</div>'; return; }
     var v = r.v, comp = C.computeEntry(v), m = comp.actualMacros;
-    var h = '<div class="result"><div class="row"><span>熱量</span><b>' + (comp.actualCalories !== null ? fmt(comp.actualCalories, 1) + ' kcal' : '未知') + '</b></div>' +
-      '<div class="src" style="text-align:right">' + SRC_NAME[comp.calorieSource] + '（只計一次）</div>' +
+    if (!C.hasExchanges(v.exchanges)) { out.innerHTML = '<div class="result"><span class="muted small">至少填一項食物代換份數，才能儲存。</span></div>'; return; }
+    var kc = db.settings.showCalories;
+    var h = '<div class="result">' + (kc ? '<div class="row"><span>熱量</span><b>' + (comp.actualCalories !== null ? fmt(comp.actualCalories, 1) + ' kcal' : '未知') + '</b></div>' +
+      '<div class="src" style="text-align:right">' + SRC_NAME[comp.calorieSource] + '（只計一次）</div>' : '') +
       '<div class="row small"><span>碳水 ' + fmt(m.carbs, 1) + ' g · 蛋白質 ' + fmt(m.protein, 1) + ' g · 脂肪 ' + fmt(m.fat, 1) + ' g</span></div>';
-    if (comp.calorieSource === 'unknown' && v.tags.indexOf('dairy') >= 0 && C.hasExchanges(v.exchanges)) h += '<p class="hint warn">乳品不以肉類每份熱量替代；填入標示熱量即可計算。</p>';
+    if (['kcal', 'carbs', 'protein', 'fat'].some(function (k) { return v.per[k] !== null; })) h += '<p class="hint">沿用以前填的標示數字。</p><button type="button" class="add-mini" data-act="per-clear" style="margin-top:6px">改用份數估算</button>';
+    if (kc && comp.calorieSource === 'unknown' && v.tags.indexOf('dairy') >= 0 && C.hasExchanges(v.exchanges)) h += '<p class="hint warn">勾選「乳品」時不用份數估算熱量，會顯示為未知。</p>';
     if (v.exchanges.protein && v.exchanges.fat && comp.calorieSource === 'exchange-estimate') h += '<p class="hint">提醒：油脂／堅果份數只計額外用油與堅果，肉／蛋本身的脂肪已含在蛋白質份數中。</p>';
-    if (!C.hasExchanges(v.exchanges)) h += '<p class="hint">未填份數：此筆將標記為「未分配類別」，營養素與熱量仍會計入。</p>';
     out.innerHTML = h + '</div>';
   }
   function saveForm(asCopy) {
     var r = readForm();
     if (r.errors.length) { toast(r.errors[0]); return; }
+    if (!C.hasExchanges(r.v.exchanges)) {
+      toast('請至少填一項食物代換份數');
+      $('#sheet-root [data-ex]').closest('.grid3').scrollIntoView({ block: 'center' }); return;
+    }
     var v = r.v, now = Date.now(), comp = C.computeEntry(v);
     if (form.mode === 'food') {
       var ratio = v.basisAmount / v.amount;
@@ -1380,6 +1374,7 @@
       case 'review-goto': ui.date = id; render(); window.scrollTo(0, 0); break;
       case 'review-all': ui.reviewAll = true; render(); break;
       case 'toggle-fav': if (form) { form.saveFood = !form.saveFood; updateFavBtn(); } break;
+      case 'per-clear': if (form) { form.per = {}; updateForm(); } break;
       case 'picker-use':
         var pf = db.foods.find(function (x) { return x.id === id; });
         if (pf) usePickerDraft(foodToDraft(pf), pf.id);
@@ -1388,12 +1383,10 @@
         var pe = db.entries.find(function (x) { return x.id === id; });
         if (pe) usePickerDraft(entryToDraft(pe));
         break;
-      case 'picker-new': usePickerText(); break;
       case 'picker-fav':
         var pff = db.foods.find(function (x) { return x.id === id; });
         if (pff) { pff.favorite = !pff.favorite; save(); renderFoodPicker(); }
         break;
-      case 'picker-clear': if (form) { form.foodQ = ''; renderFoodPicker(); } break;
       case 'weight-save': saveWeight(); break;
       case 'profile-calc':
         try { db.settings.profile = readProfile(); save(); render(); toast('已產生參考方案'); }
@@ -1505,7 +1498,7 @@
         if (confirm('確定要清除所有紀錄、常用食品與設定嗎？此動作無法復原，建議先匯出備份。') && confirm('再次確認：永久清除所有資料？')) { db = freshDb(); save(); render(); toast('已清除'); }
         break;
       case 'close': case 'close-bg': closeForm(); break;
-      case 'meal': $$('#meal-seg button').forEach(function (b) { b.classList.toggle('on', b === t); }); break;
+      case 'meal': $$('#meal-seg button').forEach(function (b) { b.classList.toggle('on', b === t); }); syncMealTime(); break;
       case 'form-save': saveForm(false); break;
       case 'form-copy': saveForm(true); break;
       case 'form-del':
@@ -1517,12 +1510,6 @@
   document.addEventListener('input', function (ev) {
     var t = ev.target;
     if (t.id === 'date-pick') { if (t.value) { ui.date = t.value; render(); } return; }
-    if (t.id === 'entry-food-q' && form) {
-      form.foodQ = t.value;
-      // 中文／日文輸入法選字期間不可重建欄位，否則 composition 會被中斷。
-      if (!ev.isComposing) renderFoodPicker();
-      return;
-    }
     if (t.id === 'food-q') { ui.q = t.value; var pos = t.selectionStart; render(); var q = $('#food-q'); q.focus(); q.setSelectionRange(pos, pos); return; }
     if (t.dataset.c) { var s = cs(ui.calc); s[t.dataset.c] = t.type === 'checkbox' ? t.checked : t.value; updateCalc(); return; }
     if (t.dataset.day) {
@@ -1530,6 +1517,8 @@
     }
     if (form && t.closest('#sheet-root')) {
       if (t.dataset.ex) { var r = C.parseNum(t.value); form.ex[t.dataset.ex] = r.error ? null : r.value; }
+      if (t.dataset.f === 'time') form.timeTouched = true;
+      if (t.dataset.f === 'date') syncMealTime();
       if (t.dataset.f === 'amount') {
         var na = C.parseNum(t.value).value;
         if (isNum(na) && na > 0) {
@@ -1538,11 +1527,8 @@
             CATS.forEach(function (c) {
               if (isNum(form.ex[c])) { form.ex[c] *= k; $('[data-ex=' + c + ']').value = fmt(form.ex[c], 2); }
             });
-            // 營養標示現在代表「本次食用量」，調整份量時一起等比例更新。
-            ['kcal', 'carbs', 'protein', 'fat'].forEach(function (m) {
-              var el = $('[data-f=' + m + ']'), r = el && C.parseNum(el.value);
-              if (r && isNum(r.value)) el.value = fmt(r.value * k, 2);
-            });
+            // 沿用的標示數字代表「本次食用量」，調整份量時一起等比例更新。
+            ['kcal', 'carbs', 'protein', 'fat'].forEach(function (m) { if (isNum(form.per[m])) form.per[m] *= k; });
           }
           form.prevAmount = na;
         }
@@ -1568,12 +1554,7 @@
     var t = ev.target;
     if (ev.key === 'Enter' && t.tagName === 'INPUT' && !ev.isComposing) {
       ev.preventDefault(); t.blur();
-      if (t.id === 'entry-food-q' && $('#entry-food-picker [data-act=picker-new]')) usePickerText(); // 找不到時按 Enter 直接帶入
     }
-  });
-  document.addEventListener('compositionend', function (ev) {
-    var t = ev.target;
-    if (t.id === 'entry-food-q' && form) { form.foodQ = t.value; renderFoodPicker(); }
   });
   // 點畫面其他地方（非輸入框、非按鈕）→ 收起鍵盤
   document.addEventListener('pointerdown', function (ev) {

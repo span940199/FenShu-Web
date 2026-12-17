@@ -1,8 +1,8 @@
 /* 份數日誌 service worker：讓網頁離線也能開啟。
  * 策略：有網路時一律抓最新版（並更新快取），沒網路才用快取，所以改了程式不需要手動改版號。
  * 只快取程式檔案，紀錄資料仍在 localStorage，不經過這裡。 */
-var CACHE = 'fenshu-shell-v31';
-var SHELL = ['./', 'index.html', 'styles.css?v=31', 'calc.js?v=31', 'xlsx.js?v=31', 'app.js?v=31', 'manifest.webmanifest',
+var CACHE = 'fenshu-shell-v32';
+var SHELL = ['./', 'index.html', 'styles.css?v=32', 'calc.js?v=32', 'xlsx.js?v=32', 'app.js?v=32', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', function (ev) {
